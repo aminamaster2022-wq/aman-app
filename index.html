@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="app-title">أمان — Aman</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;900&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --primary:#1a3a5c;--primary-light:#2563a8;--accent:#e8a020;--accent2:#16a085;
+  --danger:#c0392b;--warning:#e67e22;--success:#27ae60;--info:#2980b9;
+  --bg:#f0f4f8;--card:#fff;--text:#1a2332;--text2:#4a5568;--text3:#718096;
+  --border:#e2e8f0;--sidebar-w:260px;
+  --aman-gold:#c9a227;--aman-dark:#0d2137;
+}
+@keyframes pulse-ring{0%{transform:scale(.8);opacity:1}80%,100%{transform:scale(2.2);opacity:0}}
+@keyframes slide-in-notif{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes slide-out-notif{from{transform:translateX(0);opacity:1}to{transform:translateX(120%);opacity:0}}
+.notif-stack{position:fixed;bottom:20px;left:20px;z-index:9998;display:flex;flex-direction:column-reverse;gap:10px;max-width:360px;}
+.notif-card{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,0.18);border-right:5px solid var(--success);animation:slide-in-notif 0.4s cubic-bezier(0.34,1.56,0.64,1);display:flex;align-items:flex-start;gap:10px;min-width:280px;}
+.notif-card.danger{border-right-color:var(--danger);}
+.notif-card.warning{border-right-color:var(--warning);}
+.notif-icon{font-size:22px;line-height:1;flex-shrink:0;}
+.notif-body{flex:1;}
+.notif-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px;}
+.notif-sub{font-size:11.5px;color:var(--text3);line-height:1.5;}
+.notif-time{font-size:10px;color:var(--text3);margin-top:4px;}
+.notif-close{font-size:16px;cursor:pointer;color:var(--text3);flex-shrink:0;padding:0 2px;line-height:1;}
+.notif-sending{display:inline-flex;align-items:center;gap:5px;background:#fff3cd;color:#856404;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;}
+.dot-spin{width:8px;height:8px;background:#856404;border-radius:50%;animation:dotPulse 0.8s ease-in-out infinite;}
+@keyframes dotPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(0.5);opacity:0.5}}
+.aman-logo{display:flex;align-items:center;gap:8px;padding:14px 12px 10px;}
+.aman-icon{width:40px;height:40px;background:linear-gradient(135deg,var(--aman-gold),#f0c040);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 3px 10px rgba(201,162,39,0.4);}
+.aman-name{color:#fff;font-size:18px;font-weight:900;letter-spacing:1px;}
+.aman-sub{color:rgba(255,255,255,0.5);font-size:10px;margin-top:1px;}
+.ch-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;}
+.ch-sms{background:#d4edda;color:#155724;}
+.ch-email{background:#d1ecf1;color:#0c5460;}
+.ch-both{background:#e8d5f5;color:#6b21a8;}
+.ch-failed{background:#f8d7da;color:#721c24;}
+.config-panel{background:linear-gradient(135deg,#0d2137,#1a3a5c);border-radius:14px;padding:20px;margin-bottom:16px;color:#fff;}
+.config-panel h3{font-size:14px;font-weight:700;color:var(--aman-gold);margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+.config-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.config-inp{padding:8px 12px;border-radius:8px;border:1.5px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-family:inherit;font-size:12px;width:100%;}
+.config-inp:focus{outline:none;border-color:var(--aman-gold);}
+.config-inp::placeholder{color:rgba(255,255,255,0.3);}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-left:4px;}
+.status-dot.on{background:#4ade80;box-shadow:0 0 6px #4ade80;}
+.status-dot.off{background:#ef4444;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Cairo','Tajawal',sans-serif;background:var(--bg);color:var(--text);direction:rtl;min-height:100vh;}
+#app{display:flex;min-height:100vh;}
+#sidebar{width:var(--sidebar-w);background:linear-gradient(180deg,var(--primary) 0%,#0f2540 100%);position:fixed;top:0;right:0;height:100vh;display:flex;flex-direction:column;z-index:100;overflow-y:auto;box-shadow:-4px 0 20px rgba(0,0,0,0.3);}
+#main{margin-right:var(--sidebar-w);flex:1;}
+#header{height:72px;background:var(--card);border-bottom:2px solid var(--accent);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:50;box-shadow:0 2px 12px rgba(0,0,0,0.08);}
+#content{padding:22px;max-width:1400px;}
+.sb-logo{padding:16px 14px 14px;border-bottom:1px solid rgba(255,255,255,0.1);}
+.sb-logo h2{color:var(--accent);font-size:14px;font-weight:700;}
+.sb-school-name{color:#fff;font-size:12px;margin-top:4px;word-break:break-word;line-height:1.4;}
+.sb-nav{padding:10px 8px;flex:1;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;cursor:pointer;color:rgba(255,255,255,0.65);font-size:13px;font-weight:500;transition:all 0.2s;margin-bottom:3px;}
+.nav-item:hover{background:rgba(255,255,255,0.1);color:#fff;}
+.nav-item.active{background:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(232,160,32,0.4);}
+.nav-icon{font-size:17px;width:22px;text-align:center;}
+.sb-bottom{padding:12px;border-top:1px solid rgba(255,255,255,0.1);}
+.hdr-school{font-size:16px;font-weight:700;color:var(--primary);}
+.hdr-sub{font-size:11px;color:var(--text3);}
+.hdr-actions{display:flex;gap:8px;align-items:center;}
+.lang-sw{display:flex;gap:3px;background:#f0f4f8;border-radius:8px;padding:3px;}
+.lang-btn{padding:4px 11px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--text3);transition:all 0.2s;}
+.lang-btn.active{background:var(--primary);color:#fff;}
+.card{background:var(--card);border-radius:14px;border:1px solid var(--border);padding:20px;box-shadow:0 2px 8px rgba(0,0,0,0.04);}
+.card-title{font-size:15px;font-weight:700;color:var(--primary);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+.stat-card{background:var(--card);border-radius:14px;padding:18px 16px;border:1px solid var(--border);position:relative;overflow:hidden;}
+.stat-card::before{content:'';position:absolute;top:0;right:0;width:4px;height:100%;border-radius:0 14px 14px 0;}
+.stat-card.green::before{background:var(--success);}
+.stat-card.red::before{background:var(--danger);}
+.stat-card.orange::before{background:var(--warning);}
+.stat-card.blue::before{background:var(--info);}
+.stat-val{font-size:30px;font-weight:900;}
+.stat-lbl{font-size:11px;color:var(--text3);margin-top:2px;}
+.stat-icon{font-size:26px;position:absolute;left:16px;top:50%;transform:translateY(-50%);opacity:0.12;}
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{background:var(--primary);color:#fff;padding:10px 11px;text-align:right;font-weight:600;font-size:12px;white-space:nowrap;}
+th:first-child{border-radius:0 8px 0 0;}th:last-child{border-radius:8px 0 0 0;}
+td{padding:9px 11px;border-bottom:1px solid var(--border);color:var(--text2);}
+tr:hover td{background:#f7faff;}
+.badge{padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;display:inline-block;white-space:nowrap;}
+.badge-present{background:#d4edda;color:#155724;}
+.badge-absent{background:#f8d7da;color:#721c24;}
+.badge-late{background:#fff3cd;color:#856404;}
+.badge-excused{background:#d1ecf1;color:#0c5460;}
+.badge-justified{background:#e8d5f5;color:#6b21a8;}
+.btn{padding:9px 18px;border-radius:8px;border:none;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;transition:all 0.2s;display:inline-flex;align-items:center;gap:6px;}
+.btn-primary{background:var(--primary);color:#fff;}.btn-primary:hover{background:var(--primary-light);}
+.btn-accent{background:var(--accent);color:#fff;}.btn-accent:hover{background:#d4900e;}
+.btn-success{background:var(--success);color:#fff;}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-warning{background:var(--warning);color:#fff;}
+.btn-info{background:var(--info);color:#fff;}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text2);}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary);}
+.btn-sm{padding:5px 11px;font-size:11px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-group label{font-size:12px;font-weight:600;color:var(--text2);}
+.form-group input,.form-group select,.form-group textarea{padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;color:var(--text);background:#fff;transition:border 0.2s;}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--primary);}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;}
+.modal{background:#fff;border-radius:16px;padding:26px;width:100%;max-width:540px;max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.3);}
+.modal-title{font-size:17px;font-weight:700;color:var(--primary);margin-bottom:18px;display:flex;align-items:center;gap:8px;}
+.tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+.tab{padding:7px 16px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;border:1.5px solid var(--border);color:var(--text2);background:#fff;transition:all 0.2s;}
+.tab.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+#toast{position:fixed;bottom:22px;left:22px;z-index:9999;background:var(--primary);color:#fff;padding:13px 20px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,0.3);transform:translateY(80px);opacity:0;transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1);max-width:340px;}
+#toast.show{transform:translateY(0);opacity:1;}
+#toast.green{background:var(--success);}#toast.red{background:var(--danger);}#toast.orange{background:var(--warning);}
+#loading-overlay{position:fixed;inset:0;background:rgba(26,58,92,0.95);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;color:#fff;}
+.spinner{width:56px;height:56px;border:4px solid rgba(255,255,255,0.2);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:14px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.just-box{background:#f8f0ff;border:1.5px solid #c084fc;border-radius:10px;padding:12px;margin-top:8px;}
+.just-box label{font-size:12px;font-weight:700;color:#7c3aed;margin-bottom:5px;display:block;}
+.wilaya-badge{background:#e8f0fe;color:#1a3a5c;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600;}
+.setup-overlay{position:fixed;inset:0;background:linear-gradient(135deg,#0f2540,#1a4fa0);display:flex;align-items:center;justify-content:center;z-index:9998;}
+.setup-card{background:#fff;border-radius:20px;padding:36px;width:100%;max-width:520px;box-shadow:0 30px 80px rgba(0,0,0,0.4);}
+.setup-card h2{font-size:22px;font-weight:700;color:var(--primary);margin-bottom:6px;}
+.setup-card p{font-size:13px;color:var(--text3);margin-bottom:24px;}
+.sms-preview{background:#e8f5e9;border-radius:10px;padding:13px 15px;font-size:12.5px;color:#1b5e20;border-right:4px solid var(--success);line-height:1.8;}
+.hidden{display:none!important;}
+.flex{display:flex;}.gap-8{gap:8px;}.gap-12{gap:12px;}
+.mt-12{margin-top:12px;}.mt-16{margin-top:16px;}.mb-12{margin-bottom:12px;}.mb-16{margin-bottom:16px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+.page{display:none;}.page.active{display:block;}
+.code-input{display:flex;gap:8px;justify-content:center;margin:14px 0;}
+.code-digit{width:48px;height:56px;border:2px solid var(--border);border-radius:10px;text-align:center;font-size:24px;font-weight:700;font-family:monospace;color:var(--primary);}
+.code-digit:focus{border-color:var(--primary);outline:none;}
+.face-overlay{position:relative;overflow:hidden;border-radius:12px;}
+#face-video{width:100%;border-radius:12px;background:#000;max-height:200px;object-fit:cover;}
+.scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:scanMove 2s linear infinite;}
+@keyframes scanMove{0%{top:0%}100%{top:100%}}
+.alert{padding:11px 14px;border-radius:9px;font-size:12.5px;margin-bottom:12px;display:flex;align-items:flex-start;gap:7px;}
+.alert-success{background:#d4edda;color:#155724;}.alert-danger{background:#f8d7da;color:#721c24;}.alert-warning{background:#fff3cd;color:#856404;}.alert-info{background:#d1ecf1;color:#0c5460;}
+.schedule-item{display:flex;align-items:flex-start;gap:12px;padding:11px 14px;background:#f7faff;border-radius:10px;border-right:4px solid var(--primary);margin-bottom:8px;}
+.schedule-day{font-weight:700;color:var(--primary);font-size:13px;min-width:65px;}
+.schedule-times{font-size:11.5px;color:var(--text3);line-height:1.7;}
+@media(max-width:900px){
+  .stat-grid{grid-template-columns:repeat(2,1fr);}
+  #sidebar{width:56px;}
+  #sidebar .nav-item span,#sidebar .sb-logo p,#sidebar .sb-logo h2,#sidebar .sb-bottom{display:none;}
+  #main{margin-right:56px;}
+}
+</style>
+</head>
+<body>
+
+<!-- SCHOOL SETUP OVERLAY -->
+<div id="setup-overlay" class="setup-overlay">
+  <div class="setup-card">
+    <div style="text-align:center;margin-bottom:14px">
+      <div style="width:70px;height:70px;background:linear-gradient(135deg,#c9a227,#f0c040);border-radius:18px;display:inline-flex;align-items:center;justify-content:center;font-size:36px;box-shadow:0 6px 20px rgba(201,162,39,0.4);margin-bottom:10px">🛡️</div>
+      <div style="font-size:32px;font-weight:900;color:var(--primary);letter-spacing:2px">أمان</div>
+      <div style="font-size:12px;color:var(--text3);margin-top:2px">Aman — نظام متابعة الحضور والغياب</div>
+    </div>
+    <h2 id="setup-title" style="text-align:center;font-size:16px;margin-bottom:4px">مرحباً بك</h2>
+    <p id="setup-sub" style="text-align:center;margin-bottom:18px">أدخل بيانات مدرستك للبدء</p>
+    <div class="form-group mb-12">
+      <label id="lbl-setup-wilaya">الولاية</label>
+      <select id="setup-wilaya" style="padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;">
+        <option value="">-- اختر الولاية --</option>
+      </select>
+    </div>
+    <div class="form-group mb-12">
+      <label id="lbl-setup-school">اسم المدرسة</label>
+      <input type="text" id="setup-school-input" placeholder="مثال: مدرسة الشهيد بوضياف الابتدائية" style="padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;">
+    </div>
+    <div class="form-group mb-16">
+      <label id="lbl-setup-lang">لغة التطبيق / Langue / Language</label>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <div class="lang-setup-btn active" data-lang="ar" onclick="selectSetupLang('ar')" style="flex:1;padding:10px;border:2px solid var(--primary);border-radius:8px;text-align:center;cursor:pointer;font-size:13px;font-weight:700;background:#e8f0fe;color:var(--primary)">🇩🇿 العربية</div>
+        <div class="lang-setup-btn" data-lang="fr" onclick="selectSetupLang('fr')" style="flex:1;padding:10px;border:2px solid var(--border);border-radius:8px;text-align:center;cursor:pointer;font-size:13px;font-weight:700;color:var(--text3)">🇫🇷 Français</div>
+        <div class="lang-setup-btn" data-lang="en" onclick="selectSetupLang('en')" style="flex:1;padding:10px;border:2px solid var(--border);border-radius:8px;text-align:center;cursor:pointer;font-size:13px;font-weight:700;color:var(--text3)">🇬🇧 English</div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="setup-btn" onclick="setupSchool()" style="width:100%;padding:13px;font-size:15px;background:linear-gradient(135deg,var(--primary),var(--primary-light))">
+      🛡️ <span id="setup-btn-txt">بدء استخدام أمان</span>
+    </button>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <h2 style="font-size:17px;margin-bottom:6px" id="loading-txt">جاري تحميل قاعدة البيانات...</h2>
+  <p style="color:rgba(255,255,255,0.5);font-size:12px">يرجى الانتظار</p>
+</div>
+
+<!-- NOTIFICATION STACK -->
+<div class="notif-stack" id="notif-stack"></div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<div id="app">
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="aman-logo">
+    <div class="aman-icon">🛡️</div>
+    <div>
+      <div class="aman-name">أمان</div>
+      <div class="aman-sub" id="sb-title">Aman — نظام الحضور</div>
+    </div>
+  </div>
+  <div style="padding:4px 12px 10px;border-bottom:1px solid rgba(255,255,255,0.1);">
+    <div class="sb-school-name" id="sb-school-name">المدرسة</div>
+  </div>
+  <nav class="sb-nav" id="sb-nav"></nav>
+  <div class="sb-bottom">
+    <div style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
+      <span style="color:rgba(255,255,255,0.4);font-size:10px">📧 EmailJS</span>
+      <span id="emailjs-status-dot" title="EmailJS"><span class="status-dot off" id="emailjs-dot"></span></span>
+    </div>
+    <div class="lang-sw">
+      <button class="lang-btn active" onclick="setLang('ar')">ع</button>
+      <button class="lang-btn" onclick="setLang('fr')">FR</button>
+      <button class="lang-btn" onclick="setLang('en')">EN</button>
+    </div>
+    <div style="color:rgba(255,255,255,0.3);font-size:10px;text-align:center;margin-top:6px">أمان v3.0</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+<div id="header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div style="font-size:28px">🛡️</div>
+    <div>
+      <div class="hdr-school" id="hdr-school" style="display:flex;align-items:center;gap:8px;">
+        <span style="color:var(--aman-gold);font-weight:900;font-size:18px">أمان</span>
+        <span style="color:var(--text3);font-size:13px;font-weight:400">|</span>
+        <span id="hdr-school-name" style="font-size:15px;font-weight:700;color:var(--primary);">المدرسة</span>
+      </div>
+      <div class="hdr-sub" id="hdr-sub"></div>
+    </div>
+  </div>
+  <div class="hdr-actions">
+    <span class="wilaya-badge" id="hdr-wilaya"></span>
+    <button class="btn btn-accent btn-sm" id="btn-add-att" onclick="showPage('attendance')">➕</button>
+  </div>
+</div>
+
+<div id="content">
+
+<!-- DASHBOARD -->
+<div id="page-dashboard" class="page active">
+  <div class="stat-grid" id="stat-grid"></div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title" id="ttl-recent-att">📋 آخر سجلات الحضور</div>
+      <div class="tbl-wrap">
+        <table><thead><tr id="th-recent"></tr></thead><tbody id="recent-tbody"></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" id="ttl-last-msgs">📬 آخر الرسائل المرسلة</div>
+      <div id="last-messages"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ATTENDANCE -->
+<div id="page-attendance" class="page">
+  <div class="tabs" id="att-tabs"></div>
+  <div id="att-manual">
+    <div class="card">
+      <div class="card-title" id="ttl-manual-att">✏️ تسجيل الحضور يدوياً</div>
+      <div class="form-grid mb-16">
+        <div class="form-group"><label id="lbl-class">القسم</label>
+          <select id="att-class" onchange="loadStudentsForAtt()"><option value="">--</option></select></div>
+        <div class="form-group"><label id="lbl-teacher">الأستاذ</label>
+          <select id="att-teacher"><option value="">--</option></select></div>
+        <div class="form-group"><label id="lbl-subject">المادة</label>
+          <select id="att-subject">
+            <option value="اللغة العربية">اللغة العربية / Arabe / Arabic</option>
+            <option value="اللغة الفرنسية">اللغة الفرنسية / Français</option>
+            <option value="اللغة الإنجليزية">اللغة الإنجليزية / English</option>
+            <option value="التربية البدنية">التربية البدنية / EPS / PE</option>
+          </select></div>
+        <div class="form-group"><label id="lbl-date">التاريخ</label>
+          <input type="date" id="att-date"></div>
+      </div>
+      <div id="att-student-list"></div>
+      <div class="mt-16 flex gap-8">
+        <button class="btn btn-primary" id="btn-save-att" onclick="saveAllAttendance()">💾 حفظ وإرسال الإشعارات</button>
+        <button class="btn btn-outline" id="btn-all-present" onclick="markAllPresent()">✅ تحديد الجميع حاضر</button>
+      </div>
+    </div>
+  </div>
+  <div id="att-code" class="hidden">
+    <div class="card" style="max-width:440px;margin:auto">
+      <div class="card-title" id="ttl-code-att">🔢 تسجيل بالكود السري</div>
+      <div class="form-group mb-12"><label id="lbl-pick-stu">اختر التلميذ</label>
+        <select id="code-student"><option value="">--</option></select></div>
+      <p style="font-size:12px;color:var(--text3);margin-bottom:6px" id="lbl-enter-code">أدخل الكود السري (4 أرقام)</p>
+      <div class="code-input">
+        <input class="code-digit" maxlength="1" id="cd0" oninput="moveCode(0)" onkeydown="codeKey(event,0)" type="text" inputmode="numeric">
+        <input class="code-digit" maxlength="1" id="cd1" oninput="moveCode(1)" onkeydown="codeKey(event,1)" type="text" inputmode="numeric">
+        <input class="code-digit" maxlength="1" id="cd2" oninput="moveCode(2)" onkeydown="codeKey(event,2)" type="text" inputmode="numeric">
+        <input class="code-digit" maxlength="1" id="cd3" oninput="moveCode(3)" onkeydown="codeKey(event,3)" type="text" inputmode="numeric">
+      </div>
+      <div id="code-result" class="mt-12"></div>
+      <button class="btn btn-primary mt-12" id="btn-verify" onclick="verifyCode()" style="width:100%">🔓 تحقق وسجل</button>
+    </div>
+  </div>
+  <div id="att-face" class="hidden">
+    <div class="card" style="max-width:460px;margin:auto">
+      <div class="card-title" id="ttl-face-att">📷 بصمة الوجه</div>
+      <div class="face-overlay" id="face-box">
+        <video id="face-video" autoplay muted playsinline></video>
+        <div class="scan-line hidden" id="scan-line"></div>
+      </div>
+      <div class="form-group mt-12"><label id="lbl-face-stu">اختر التلميذ</label>
+        <select id="face-student"><option value="">--</option></select></div>
+      <div id="face-result" class="mt-12"></div>
+      <div class="flex gap-8 mt-12">
+        <button class="btn btn-primary" id="btn-cam" onclick="startCamera()" style="flex:1">📷 تشغيل الكاميرا</button>
+        <button class="btn btn-success" id="btn-scan" onclick="simulateFaceScan()" style="flex:1">🔍 مسح</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STUDENTS -->
+<div id="page-students" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+    <div class="flex gap-8">
+      <input type="text" id="stu-search" placeholder="بحث..." onkeyup="loadStudents()" style="padding:8px 13px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;width:200px">
+      <select id="stu-filter-class" onchange="loadStudents()" style="padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;"></select>
+    </div>
+    <div class="flex gap-8">
+      <button class="btn btn-primary" id="btn-add-stu" onclick="openAddStudentModal()">➕</button>
+      <button class="btn btn-outline" id="btn-export-stu" onclick="exportStudents()">📤</button>
+    </div>
+  </div>
+  <div class="card"><div class="tbl-wrap">
+    <table><thead><tr id="th-students"></tr></thead><tbody id="students-tbody"></tbody></table>
+  </div></div>
+</div>
+
+<!-- TEACHERS -->
+<div id="page-teachers" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <h3 style="font-size:15px;font-weight:700;color:var(--primary)" id="ttl-teachers">👨‍🏫 الأساتذة</h3>
+    <button class="btn btn-primary" id="btn-add-tch" onclick="openAddTeacherModal()">➕</button>
+  </div>
+  <div class="card"><div class="tbl-wrap">
+    <table><thead><tr id="th-teachers"></tr></thead><tbody id="teachers-tbody"></tbody></table>
+  </div></div>
+</div>
+
+<!-- SCHEDULE -->
+<div id="page-schedule" class="page">
+  <div class="grid-2">
+    <div class="card"><div class="card-title" id="ttl-schedule">📅 جدول الدوام</div><div id="schedule-display"></div></div>
+    <div class="card"><div class="card-title" id="ttl-subjects">📚 المواد الدراسية</div><div id="subjects-display"></div></div>
+  </div>
+</div>
+
+<!-- REPORTS -->
+<div id="page-reports" class="page">
+  <div class="tabs" id="rep-tabs"></div>
+  <div id="rep-daily">
+    <div class="form-grid mb-16" style="max-width:420px">
+      <div class="form-group"><label id="lbl-rep-date">التاريخ</label><input type="date" id="rep-date" onchange="loadDailyReport()"></div>
+      <div class="form-group"><label id="lbl-rep-class">القسم</label>
+        <select id="rep-class" onchange="loadDailyReport()"><option value="">--</option></select></div>
+    </div>
+    <div class="card"><div class="tbl-wrap">
+      <table><thead><tr id="th-daily"></tr></thead><tbody id="daily-tbody"></tbody></table>
+    </div></div>
+  </div>
+  <div id="rep-weekly" class="hidden">
+    <div class="card"><div class="card-title" id="ttl-weekly">📊 ملخص أسبوعي</div><div id="weekly-stats"></div></div>
+  </div>
+  <div id="rep-stats" class="hidden">
+    <div class="card"><div class="card-title" id="ttl-general">📈 إحصائيات عامة</div><div id="general-stats"></div></div>
+  </div>
+</div>
+
+<!-- MESSAGES -->
+<div id="page-messages" class="page">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title" id="ttl-send-msg">📱 إرسال رسالة</div>
+      <div class="form-group mb-12"><label id="lbl-msg-stu">التلميذ</label><select id="msg-student"></select></div>
+      <div class="form-group mb-12"><label id="lbl-msg-type">نوع الإشعار</label>
+        <select id="msg-type">
+          <option value="absent">غياب / Absence / Absence</option>
+          <option value="late">تأخر / Retard / Late</option>
+          <option value="present">حضور / Présence / Present</option>
+          <option value="custom">مخصص / Personnalisé / Custom</option>
+        </select></div>
+      <div class="form-group mb-12"><label id="lbl-msg-txt">نص الرسالة</label>
+        <textarea id="msg-text" rows="4" style="padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;resize:none"></textarea></div>
+      <div id="msg-preview" class="sms-preview hidden"></div>
+      <div class="flex gap-8 mt-12">
+        <button class="btn btn-warning" id="btn-preview" onclick="previewMessage()">👁️</button>
+        <button class="btn btn-success" id="btn-send-msg" onclick="sendManualMessage()">📤</button>
+      </div>
+    </div>
+    <div class="card"><div class="card-title" id="ttl-msg-log">📬 سجل الرسائل</div>
+      <div class="tbl-wrap"><table><thead><tr id="th-msgs"></tr></thead><tbody id="msg-tbody"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="page-settings" class="page">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title" id="ttl-school-set">🏫 إعدادات المدرسة</div>
+      <div class="form-group mb-12"><label id="lbl-wilaya-set">الولاية</label>
+        <select id="set-wilaya" style="padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;"></select></div>
+      <div class="form-group mb-12"><label id="lbl-school-name-set">اسم المدرسة</label>
+        <input type="text" id="set-school-name" placeholder="اسم المدرسة"></div>
+      <div class="form-group mb-12"><label id="lbl-principal-set">المدير</label>
+        <input type="text" id="set-principal"></div>
+      <div class="form-group mb-12"><label id="lbl-session-set">نوع الدوام</label>
+        <select id="set-session"><option value="single">دوام واحد</option><option value="double">دوامين</option></select></div>
+      <button class="btn btn-primary mt-12" id="btn-save-set" onclick="saveSettings()">💾</button>
+      <button class="btn btn-warning mt-12" id="btn-test-notif" onclick="testEmailJS()">🧪</button>
+    </div>
+    <div class="card mt-16">
+      <div class="card-title" id="ttl-notif-set">📧 إعدادات الإشعارات الفورية</div>
+      <div class="config-panel">
+        <h3>📧 EmailJS — البريد الإلكتروني الفوري
+          <span id="emailjs-status-label" style="font-size:11px;background:rgba(255,255,255,0.1);padding:3px 9px;border-radius:10px;margin-right:auto">
+            <span class="status-dot off" id="emailjs-dot2"></span> غير مُفعَّل
+          </span>
+        </h3>
+        <div class="config-row">
+          <div>
+            <label style="font-size:11px;color:rgba(255,255,255,0.5);display:block;margin-bottom:4px">Public Key</label>
+            <input class="config-inp" id="ejs-pub-key" placeholder="مثال: user_xxxxxx" type="text">
+          </div>
+          <div>
+            <label style="font-size:11px;color:rgba(255,255,255,0.5);display:block;margin-bottom:4px">Service ID</label>
+            <input class="config-inp" id="ejs-service" placeholder="مثال: service_abc123" type="text">
+          </div>
+        </div>
+        <div class="config-row">
+          <div>
+            <label style="font-size:11px;color:rgba(255,255,255,0.5);display:block;margin-bottom:4px">Template ID (غياب)</label>
+            <input class="config-inp" id="ejs-tmpl-absent" placeholder="مثال: template_absent" type="text">
+          </div>
+          <div>
+            <label style="font-size:11px;color:rgba(255,255,255,0.5);display:block;margin-bottom:4px">Template ID (تأخر)</label>
+            <input class="config-inp" id="ejs-tmpl-late" placeholder="مثال: template_late" type="text">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <button class="btn btn-accent btn-sm" onclick="saveEmailJSConfig()">💾 حفظ وتفعيل EmailJS</button>
+          <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3)" onclick="testEmailJS()">🧪 إرسال تجريبي</button>
+          <a href="https://www.emailjs.com" target="_blank" style="font-size:11px;color:rgba(255,255,255,0.5);align-self:center;margin-right:4px">📖 دليل EmailJS</a>
+        </div>
+        <div id="ejs-result" style="margin-top:10px;font-size:12px;"></div>
+      </div>
+      <div class="config-panel" style="margin-top:10px">
+        <h3>📱 SMS — الرسائل النصية الفورية</h3>
+        <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:12px;font-size:12px;color:rgba(255,255,255,0.7);line-height:1.8;margin-bottom:12px">
+          الإرسال المباشر للـ SMS يتطلب خادم backend (Node.js + Twilio أو Vonage).<br>
+          يمكن ربط التطبيق بـ <strong style="color:var(--aman-gold)">Make.com</strong> أو <strong style="color:var(--aman-gold)">Zapier</strong> عبر Webhook لإرسال SMS فورياً.
+        </div>
+        <div>
+          <label style="font-size:11px;color:rgba(255,255,255,0.5);display:block;margin-bottom:4px">Webhook URL (Make / Zapier / n8n)</label>
+          <input class="config-inp" id="sms-webhook" placeholder="https://hook.make.com/xxxxx" type="url" style="width:100%;margin-bottom:8px">
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-accent btn-sm" onclick="saveSMSConfig()">💾 حفظ Webhook</button>
+          <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3)" onclick="testSMSWebhook()">🧪 اختبار</button>
+        </div>
+        <div id="sms-result" style="margin-top:10px;font-size:12px;"></div>
+      </div>
+      <div class="form-group mt-16 mb-12"><label id="lbl-absent-msg-set">رسالة الغياب (SMS + Email)</label>
+        <textarea rows="3" id="set-absent-msg" style="padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;resize:none">عزيزي ولي أمر {name}، غياب {student} اليوم {date} في مدرسة {school}. للاستفسار: {phone}</textarea></div>
+      <div class="form-group mb-12"><label id="lbl-late-msg-set">رسالة التأخر (SMS + Email)</label>
+        <textarea rows="3" id="set-late-msg" style="padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;resize:none">عزيزي ولي أمر {name}، تأخر {student} {delay} دقيقة اليوم {date}. المدرسة: {school}</textarea></div>
+    </div>
+  </div>
+  <div class="card mt-16">
+    <div class="card-title" id="ttl-db-set">🗄️ قاعدة البيانات</div>
+    <div class="flex gap-8 flex-wrap">
+      <button class="btn btn-info" onclick="exportDB()" id="btn-exp-db">📥</button>
+      <button class="btn btn-danger" onclick="resetDB()" id="btn-reset-db">🗑️</button>
+      <button class="btn btn-outline" onclick="showDBInfo()" id="btn-db-info">ℹ️</button>
+    </div>
+    <div id="db-info" class="mt-12 hidden"></div>
+  </div>
+</div>
+
+</div>
+</div>
+</div>
+
+<!-- STUDENT MODAL -->
+<div id="modal-student" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-title">👨‍🎓 <span id="modal-stu-title">إضافة تلميذ</span></div>
+    <input type="hidden" id="edit-stu-id">
+    <div class="form-grid">
+      <div class="form-group"><label id="lbl-m-name">الاسم الكامل *</label><input type="text" id="stu-name"></div>
+      <div class="form-group"><label id="lbl-m-class">القسم *</label><select id="stu-class"></select></div>
+      <div class="form-group"><label id="lbl-m-parent">ولي الأمر *</label><input type="text" id="stu-parent"></div>
+      <div class="form-group"><label id="lbl-m-phone">الهاتف *</label><input type="tel" id="stu-phone"></div>
+      <div class="form-group"><label id="lbl-m-email">البريد الإلكتروني</label><input type="email" id="stu-email"></div>
+      <div class="form-group"><label id="lbl-m-code">الكود السري (4 أرقام)</label><input type="text" id="stu-code" maxlength="4" placeholder="1234"></div>
+    </div>
+    <div class="flex gap-8 mt-16">
+      <button class="btn btn-primary" id="btn-save-stu" onclick="saveStudent()" style="flex:1">💾</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-student')" id="btn-cancel-stu">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- TEACHER MODAL -->
+<div id="modal-teacher" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-title">👨‍🏫 <span id="modal-tch-title">إضافة أستاذ</span></div>
+    <input type="hidden" id="edit-tch-id">
+    <div class="form-grid">
+      <div class="form-group"><label>الاسم *</label><input type="text" id="tch-name"></div>
+      <div class="form-group"><label id="lbl-m-subject">التخصص</label>
+        <select id="tch-subject">
+          <option>اللغة العربية</option><option>اللغة الفرنسية</option>
+          <option>اللغة الإنجليزية</option><option>التربية البدنية</option><option>مدير</option>
+        </select></div>
+      <div class="form-group"><label id="lbl-m-tch-class">القسم</label><select id="tch-class"></select></div>
+      <div class="form-group"><label>الهاتف</label><input type="tel" id="tch-phone"></div>
+      <div class="form-group"><label>البريد</label><input type="email" id="tch-email"></div>
+      <div class="form-group"><label id="lbl-m-pass">كلمة المرور</label><input type="password" id="tch-pass"></div>
+    </div>
+    <div class="flex gap-8 mt-16">
+      <button class="btn btn-primary" id="btn-save-tch" onclick="saveTeacher()" style="flex:1">💾</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-teacher')" id="btn-cancel-tch">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- JUSTIFICATION MODAL -->
+<div id="modal-justify" class="modal-overlay hidden">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-title">📝 <span id="just-modal-title">تبرير الغياب / التأخر</span></div>
+    <input type="hidden" id="just-att-id">
+    <div id="just-student-info" style="background:#f0f4f8;padding:12px;border-radius:10px;margin-bottom:14px;font-size:13px;"></div>
+    <div class="form-group mb-12">
+      <label id="lbl-just-type">نوع التبرير</label>
+      <select id="just-type" style="padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;">
+        <option value="medical">🏥 طبي / Médical / Medical</option>
+        <option value="family">👨‍👩‍👧 عائلي / Familial / Family</option>
+        <option value="transport">🚌 نقل / Transport / Transport</option>
+        <option value="other">📋 أخرى / Autre / Other</option>
+      </select>
+    </div>
+    <div class="form-group mb-12">
+      <label id="lbl-just-doc">رقم الوثيقة / N° Document</label>
+      <input type="text" id="just-doc" placeholder="رقم الوثيقة أو شهادة طبية...">
+    </div>
+    <div class="form-group mb-12">
+      <label id="lbl-just-note">ملاحظة / Note / Note</label>
+      <textarea id="just-note" rows="3" style="padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;resize:none" placeholder="تفاصيل التبرير..."></textarea>
+    </div>
+    <div class="form-group mb-12">
+      <label id="lbl-just-by">بواسطة</label>
+      <select id="just-by" style="padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;">
+        <option value="teacher">الأستاذ / Enseignant</option>
+        <option value="admin">الإدارة / Direction</option>
+        <option value="parent">ولي الأمر / Parent</option>
+      </select>
+    </div>
+    <div class="flex gap-8 mt-16">
+      <button class="btn btn-success" id="btn-save-just" onclick="saveJustification()" style="flex:1">✅ تأكيد التبرير</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-justify')">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// FIX: Safe clearMarks polyfill — prevents mgt.clearmarks error
+// ============================================================
+(function() {
+  try {
+    if (typeof performance !== 'undefined') {
+      if (typeof performance.clearMarks !== 'function') {
+        performance.clearMarks = function() {};
+      }
+      if (typeof performance.clearMeasures !== 'function') {
+        performance.clearMeasures = function() {};
+      }
+      if (typeof performance.mark !== 'function') {
+        performance.mark = function() {};
+      }
+      if (typeof performance.measure !== 'function') {
+        performance.measure = function() {};
+      }
+    }
+  } catch(e) {}
+})();
+
+// ============================================================
+// TRANSLATIONS
+// ============================================================
+const T = {
+  ar: {
+    appTitle:'نظام متابعة الحضور والغياب',
+    sbTitle:'نظام الحضور',
+    nav:['📊 لوحة التحكم','✅ تسجيل الحضور','👨‍🎓 التلاميذ','👨‍🏫 الأساتذة','📅 جدول الدوام','📈 التقارير','📱 الرسائل','⚙️ الإعدادات'],
+    navKeys:['dashboard','attendance','students','teachers','schedule','reports','messages','settings'],
+    loading:'جاري تحميل قاعدة البيانات...',
+    setupTitle:'مرحباً بك في نظام الحضور والغياب',setupSub:'أدخل بيانات مدرستك للبدء',
+    setupBtn:'بدء الاستخدام',lblWilaya:'الولاية',lblSchool:'اسم المدرسة',lblLang:'لغة التطبيق',
+    statPresent:'حاضر اليوم',statAbsent:'غياب اليوم',statLate:'تأخر اليوم',statTotal:'إجمالي التلاميذ',
+    ttlRecentAtt:'📋 آخر سجلات الحضور',ttlLastMsgs:'📬 آخر الرسائل',
+    thRecent:['التلميذ','القسم','الحالة','الوقت'],
+    ttlManualAtt:'✏️ تسجيل الحضور يدوياً',lblClass:'القسم',lblTeacher:'الأستاذ',lblSubject:'المادة',lblDate:'التاريخ',
+    btnSaveAtt:'💾 حفظ وإرسال الإشعارات',btnAllPresent:'✅ تحديد الجميع حاضر',
+    attTabs:['✏️ يدوي','🔢 بالكود','📷 بصمة الوجه'],
+    ttlCodeAtt:'🔢 تسجيل بالكود',lblPickStu:'اختر التلميذ',lblEnterCode:'أدخل الكود السري (4 أرقام)',btnVerify:'🔓 تحقق وسجل',
+    ttlFaceAtt:'📷 بصمة الوجه',lblFaceStu:'اختر التلميذ',btnCam:'📷 تشغيل الكاميرا',btnScan:'🔍 مسح',
+    thStudents:['#','الاسم','القسم','ولي الأمر','الهاتف','البريد','الكود','الغياب',''],
+    btnAddStu:'➕ إضافة تلميذ',btnExportStu:'📤 تصدير',
+    thTeachers:['#','الاسم','التخصص','القسم','الهاتف','البريد',''],
+    ttlTeachers:'👨‍🏫 الأساتذة',btnAddTch:'➕ إضافة أستاذ',
+    ttlSchedule:'📅 جدول الدوام',ttlSubjects:'📚 المواد الدراسية',
+    repTabs:['📅 يومي','📆 أسبوعي','📊 إحصائيات'],
+    lblRepDate:'التاريخ',lblRepClass:'القسم',
+    thDaily:['التلميذ','القسم','الحالة','التبرير','المادة','الأستاذ','الوقت','تبرير'],
+    ttlWeekly:'📊 ملخص أسبوعي',ttlGeneral:'📈 إحصائيات عامة',
+    ttlSendMsg:'📱 إرسال رسالة',lblMsgStu:'التلميذ',lblMsgType:'نوع الإشعار',lblMsgTxt:'نص الرسالة',
+    btnPreview:'👁️ معاينة',btnSendMsg:'📤 إرسال',ttlMsgLog:'📬 سجل الرسائل',
+    thMsgs:['التلميذ','ولي الأمر','النوع','الوقت','القناة'],
+    ttlSchoolSet:'🏫 إعدادات المدرسة',lblWilayaSet:'الولاية',lblSchoolNameSet:'اسم المدرسة',lblPrincipalSet:'المدير',lblSessionSet:'نوع الدوام',btnSaveSet:'💾 حفظ الإعدادات',
+    ttlNotifSet:'📧 إعدادات الإشعارات',lblAbsentMsgSet:'رسالة الغياب',lblLateMsgSet:'رسالة التأخر',btnTestNotif:'🧪 رسالة تجريبية',
+    ttlDbSet:'🗄️ قاعدة البيانات',btnExpDb:'📥 تصدير DB',btnResetDb:'🗑️ إعادة تعيين',btnDbInfo:'ℹ️ معلومات',
+    modalStuTitle:'إضافة تلميذ',lblMName:'الاسم الكامل *',lblMClass:'القسم *',lblMParent:'ولي الأمر *',lblMPhone:'الهاتف *',lblMEmail:'البريد الإلكتروني',lblMCode:'الكود السري',
+    btnSaveStu:'💾 حفظ',btnCancelStu:'إلغاء',
+    lblMSubject:'التخصص',lblMTchClass:'القسم',lblMPass:'كلمة المرور',btnSaveTch:'💾 حفظ',btnCancelTch:'إلغاء',
+    justModalTitle:'📝 تبرير الغياب / التأخر',lblJustType:'نوع التبرير',lblJustDoc:'رقم الوثيقة',lblJustNote:'ملاحظة',lblJustBy:'بواسطة',btnSaveJust:'✅ تأكيد التبرير',
+    btnAddAtt:'➕ تسجيل حضور',
+    statusPresent:'حاضر',statusAbsent:'غائب',statusLate:'متأخر',statusExcused:'مبرر',
+    justTypeLabels:{medical:'طبي',family:'عائلي',transport:'نقل',other:'أخرى'},
+    msgTypeLabels:{absent:'غياب',late:'تأخر',present:'حضور',custom:'مخصص'},
+    noData:'لا توجد بيانات',
+    days:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'],
+    singleSession:'دوام واحد',doubleSession:'دوامين',
+    g1:'فوج 1',g2:'فوج 2',
+    subjects:[{name:'اللغة العربية',icon:'📖',color:'#e8f5e9',border:'#27ae60'},{name:'اللغة الفرنسية',icon:'🇫🇷',color:'#e3f2fd',border:'#1976d2'},{name:'اللغة الإنجليزية',icon:'🇬🇧',color:'#f3e5f5',border:'#7b1fa2'},{name:'التربية البدنية',icon:'⚽',color:'#fff3e0',border:'#e65100'}],
+    searchPlaceholder:'بحث...',allClasses:'جميع الأقسام',
+    toastSaved:'✅ تم الحفظ بنجاح',toastDeleted:'🗑️ تم الحذف',toastError:'❗ خطأ',toastSent:'📤 تم الإرسال',
+    justifiedLabel:'مبرر',notJustifiedLabel:'غير مبرر',btnJustify:'📝 تبرير',
+    absenceCount:'غياب',
+    thWeekly:['القسم','حاضر','غائب','متأخر','مبرر','الإجمالي','نسبة الحضور'],
+    confirmDelete:'هل تريد الحذف؟',confirmReset:'⚠️ ستُحذف جميع البيانات! متأكد؟',
+  },
+  fr: {
+    appTitle:"Système de suivi des présences",
+    sbTitle:'Présences',
+    nav:['📊 Tableau de bord','✅ Marquer présence','👨‍🎓 Élèves','👨‍🏫 Enseignants','📅 Emploi du temps','📈 Rapports','📱 Messages','⚙️ Paramètres'],
+    navKeys:['dashboard','attendance','students','teachers','schedule','reports','messages','settings'],
+    loading:'Chargement de la base de données...',
+    setupTitle:"Bienvenue dans le système de présence",setupSub:"Entrez les informations de votre école",
+    setupBtn:"Commencer",lblWilaya:'Wilaya',lblSchool:"Nom de l'école",lblLang:"Langue de l'application",
+    statPresent:"Présents aujourd'hui",statAbsent:"Absents aujourd'hui",statLate:"En retard",statTotal:"Total élèves",
+    ttlRecentAtt:'📋 Dernières présences',ttlLastMsgs:'📬 Derniers messages',
+    thRecent:["Élève","Classe","Statut","Heure"],
+    ttlManualAtt:'✏️ Marquer manuellement',lblClass:'Classe',lblTeacher:'Enseignant',lblSubject:'Matière',lblDate:'Date',
+    btnSaveAtt:'💾 Enregistrer et notifier',btnAllPresent:'✅ Tous présents',
+    attTabs:['✏️ Manuel','🔢 Code secret','📷 Reconnaissance faciale'],
+    ttlCodeAtt:'🔢 Code secret',lblPickStu:"Choisir l'élève",lblEnterCode:'Entrez le code (4 chiffres)',btnVerify:'🔓 Vérifier',
+    ttlFaceAtt:'📷 Reconnaissance faciale',lblFaceStu:"Choisir l'élève",btnCam:'📷 Caméra',btnScan:'🔍 Scanner',
+    thStudents:['#','Nom','Classe','Parent','Téléphone','Email','Code','Absences',''],
+    btnAddStu:'➕ Ajouter élève',btnExportStu:'📤 Exporter',
+    thTeachers:['#','Nom','Spécialité','Classe','Téléphone','Email',''],
+    ttlTeachers:'👨‍🏫 Enseignants',btnAddTch:'➕ Ajouter enseignant',
+    ttlSchedule:"📅 Emploi du temps",ttlSubjects:'📚 Matières',
+    repTabs:['📅 Journalier','📆 Hebdomadaire','📊 Statistiques'],
+    lblRepDate:'Date',lblRepClass:'Classe',
+    thDaily:["Élève","Classe","Statut","Justification","Matière","Enseignant","Heure","Action"],
+    ttlWeekly:'📊 Résumé hebdomadaire',ttlGeneral:'📈 Statistiques générales',
+    ttlSendMsg:'📱 Envoyer message',lblMsgStu:"Élève",lblMsgType:"Type de notification",lblMsgTxt:"Message",
+    btnPreview:'👁️ Aperçu',btnSendMsg:'📤 Envoyer',ttlMsgLog:'📬 Journal des messages',
+    thMsgs:["Élève","Parent","Type","Heure","Canal"],
+    ttlSchoolSet:"🏫 Paramètres école",lblWilayaSet:'Wilaya',lblSchoolNameSet:"Nom de l'école",lblPrincipalSet:'Directeur',lblSessionSet:'Type de session',btnSaveSet:'💾 Enregistrer',
+    ttlNotifSet:'📧 Notifications',lblAbsentMsgSet:"Message d'absence",lblLateMsgSet:'Message de retard',btnTestNotif:'🧪 Test',
+    ttlDbSet:'🗄️ Base de données',btnExpDb:'📥 Exporter DB',btnResetDb:'🗑️ Réinitialiser',btnDbInfo:'ℹ️ Info',
+    modalStuTitle:'Ajouter un élève',lblMName:'Nom complet *',lblMClass:'Classe *',lblMParent:'Parent *',lblMPhone:'Téléphone *',lblMEmail:'Email',lblMCode:'Code secret',
+    btnSaveStu:'💾 Enregistrer',btnCancelStu:'Annuler',
+    lblMSubject:'Spécialité',lblMTchClass:'Classe',lblMPass:'Mot de passe',btnSaveTch:'💾 Enregistrer',btnCancelTch:'Annuler',
+    justModalTitle:'📝 Justifier absence/retard',lblJustType:'Type de justification',lblJustDoc:'N° Document',lblJustNote:'Note',lblJustBy:'Par',btnSaveJust:'✅ Confirmer',
+    btnAddAtt:'➕ Marquer présence',
+    statusPresent:'Présent',statusAbsent:'Absent',statusLate:'En retard',statusExcused:'Justifié',
+    justTypeLabels:{medical:'Médical',family:'Familial',transport:'Transport',other:'Autre'},
+    msgTypeLabels:{absent:'Absence',late:'Retard',present:'Présence',custom:'Personnalisé'},
+    noData:'Aucune donnée',
+    days:['Dimanche','Lundi','Mardi','Mercredi','Jeudi'],
+    singleSession:'Session unique',doubleSession:'Double session',g1:'Groupe 1',g2:'Groupe 2',
+    subjects:[{name:'Langue Arabe',icon:'📖',color:'#e8f5e9',border:'#27ae60'},{name:'Langue Française',icon:'🇫🇷',color:'#e3f2fd',border:'#1976d2'},{name:'Langue Anglaise',icon:'🇬🇧',color:'#f3e5f5',border:'#7b1fa2'},{name:'Éducation Physique',icon:'⚽',color:'#fff3e0',border:'#e65100'}],
+    searchPlaceholder:'Rechercher...',allClasses:'Toutes les classes',
+    toastSaved:'✅ Enregistré avec succès',toastDeleted:'🗑️ Supprimé',toastError:'❗ Erreur',toastSent:'📤 Envoyé',
+    justifiedLabel:'Justifié',notJustifiedLabel:'Non justifié',btnJustify:'📝 Justifier',
+    absenceCount:'absences',
+    thWeekly:['Classe','Présents','Absents','Retards','Justifiés','Total','Taux présence'],
+    confirmDelete:'Supprimer ?',confirmReset:'⚠️ Toutes les données seront supprimées ! Confirmer ?',
+  },
+  en: {
+    appTitle:"Attendance Management System",
+    sbTitle:'Attendance',
+    nav:['📊 Dashboard','✅ Mark Attendance','👨‍🎓 Students','👨‍🏫 Teachers','📅 Schedule','📈 Reports','📱 Messages','⚙️ Settings'],
+    navKeys:['dashboard','attendance','students','teachers','schedule','reports','messages','settings'],
+    loading:'Loading database...',
+    setupTitle:"Welcome to Attendance System",setupSub:"Enter your school information",
+    setupBtn:"Get Started",lblWilaya:'Wilaya',lblSchool:'School Name',lblLang:'App Language',
+    statPresent:"Present Today",statAbsent:"Absent Today",statLate:"Late Today",statTotal:"Total Students",
+    ttlRecentAtt:'📋 Recent Attendance',ttlLastMsgs:'📬 Recent Messages',
+    thRecent:['Student','Class','Status','Time'],
+    ttlManualAtt:'✏️ Mark Attendance Manually',lblClass:'Class',lblTeacher:'Teacher',lblSubject:'Subject',lblDate:'Date',
+    btnSaveAtt:'💾 Save & Notify',btnAllPresent:'✅ Mark All Present',
+    attTabs:['✏️ Manual','🔢 Secret Code','📷 Face Recognition'],
+    ttlCodeAtt:'🔢 Secret Code',lblPickStu:'Select Student',lblEnterCode:'Enter secret code (4 digits)',btnVerify:'🔓 Verify',
+    ttlFaceAtt:'📷 Face Recognition',lblFaceStu:'Select Student',btnCam:'📷 Camera',btnScan:'🔍 Scan',
+    thStudents:['#','Name','Class','Parent','Phone','Email','Code','Absences',''],
+    btnAddStu:'➕ Add Student',btnExportStu:'📤 Export',
+    thTeachers:['#','Name','Subject','Class','Phone','Email',''],
+    ttlTeachers:'👨‍🏫 Teachers',btnAddTch:'➕ Add Teacher',
+    ttlSchedule:'📅 Class Schedule',ttlSubjects:'📚 Subjects',
+    repTabs:['📅 Daily','📆 Weekly','📊 Statistics'],
+    lblRepDate:'Date',lblRepClass:'Class',
+    thDaily:['Student','Class','Status','Justification','Subject','Teacher','Time','Action'],
+    ttlWeekly:'📊 Weekly Summary',ttlGeneral:'📈 General Statistics',
+    ttlSendMsg:'📱 Send Message',lblMsgStu:'Student',lblMsgType:'Notification Type',lblMsgTxt:'Message',
+    btnPreview:'👁️ Preview',btnSendMsg:'📤 Send',ttlMsgLog:'📬 Message Log',
+    thMsgs:['Student','Parent','Type','Time','Channel'],
+    ttlSchoolSet:'🏫 School Settings',lblWilayaSet:'Wilaya',lblSchoolNameSet:'School Name',lblPrincipalSet:'Principal',lblSessionSet:'Session Type',btnSaveSet:'💾 Save Settings',
+    ttlNotifSet:'📧 Notification Settings',lblAbsentMsgSet:'Absence Message',lblLateMsgSet:'Late Message',btnTestNotif:'🧪 Test',
+    ttlDbSet:'🗄️ Database',btnExpDb:'📥 Export DB',btnResetDb:'🗑️ Reset',btnDbInfo:'ℹ️ Info',
+    modalStuTitle:'Add Student',lblMName:'Full Name *',lblMClass:'Class *',lblMParent:'Parent *',lblMPhone:'Phone *',lblMEmail:'Email',lblMCode:'Secret Code',
+    btnSaveStu:'💾 Save',btnCancelStu:'Cancel',
+    lblMSubject:'Subject',lblMTchClass:'Class',lblMPass:'Password',btnSaveTch:'💾 Save',btnCancelTch:'Cancel',
+    justModalTitle:'📝 Justify Absence/Late',lblJustType:'Justification Type',lblJustDoc:'Document No.',lblJustNote:'Note',lblJustBy:'By',btnSaveJust:'✅ Confirm Justification',
+    btnAddAtt:'➕ Mark Attendance',
+    statusPresent:'Present',statusAbsent:'Absent',statusLate:'Late',statusExcused:'Excused',
+    justTypeLabels:{medical:'Medical',family:'Family',transport:'Transport',other:'Other'},
+    msgTypeLabels:{absent:'Absent',late:'Late',present:'Present',custom:'Custom'},
+    noData:'No data available',
+    days:['Sunday','Monday','Tuesday','Wednesday','Thursday'],
+    singleSession:'Single Session',doubleSession:'Double Session',g1:'Group 1',g2:'Group 2',
+    subjects:[{name:'Arabic Language',icon:'📖',color:'#e8f5e9',border:'#27ae60'},{name:'French Language',icon:'🇫🇷',color:'#e3f2fd',border:'#1976d2'},{name:'English Language',icon:'🇬🇧',color:'#f3e5f5',border:'#7b1fa2'},{name:'Physical Education',icon:'⚽',color:'#fff3e0',border:'#e65100'}],
+    searchPlaceholder:'Search...',allClasses:'All Classes',
+    toastSaved:'✅ Saved successfully',toastDeleted:'🗑️ Deleted',toastError:'❗ Error',toastSent:'📤 Sent',
+    justifiedLabel:'Justified',notJustifiedLabel:'Not justified',btnJustify:'📝 Justify',
+    absenceCount:'absences',
+    thWeekly:['Class','Present','Absent','Late','Justified','Total','Attendance Rate'],
+    confirmDelete:'Delete this?',confirmReset:'⚠️ All data will be deleted! Confirm?',
+  }
+};
+
+const WILAYAS = ["01 - أدرار","02 - الشلف","03 - الأغواط","04 - أم البواقي","05 - باتنة","06 - بجاية","07 - بسكرة","08 - بشار","09 - البليدة","10 - البويرة","11 - تمنراست","12 - تبسة","13 - تلمسان","14 - تيارت","15 - تيزي وزو","16 - الجزائر","17 - الجلفة","18 - جيجل","19 - سطيف","20 - سعيدة","21 - سكيكدة","22 - سيدي بلعباس","23 - عنابة","24 - قالمة","25 - قسنطينة","26 - المدية","27 - مستغانم","28 - المسيلة","29 - معسكر","30 - ورقلة","31 - وهران","32 - البيض","33 - إليزي","34 - برج بوعريريج","35 - بومرداس","36 - الطارف","37 - تندوف","38 - تيسمسيلت","39 - الوادي","40 - خنشلة","41 - سوق أهراس","42 - تيبازة","43 - ميلة","44 - عين الدفلى","45 - النعامة","46 - عين تموشنت","47 - غرداية","48 - غليزان","49 - تيميمون","50 - برج باجي مختار","51 - أولاد جلال","52 - بني عباس","53 - عين صالح","54 - عين قزام","55 - تقرت","56 - جانت","57 - المغير","58 - المنيعة"];
+const CLASSES = ['السنة الأولى أ','السنة الأولى ب','السنة الثانية أ','السنة الثانية ب','السنة الثالثة أ','السنة الثالثة ب','السنة الرابعة أ','السنة الرابعة ب','السنة الخامسة أ','السنة الخامسة ب'];
+
+let db = null, SQL = null;
+const DB_KEY = 'school_att_db_v4';
+let currentLang = 'ar';
+let t = T.ar;
+
+async function initDB() {
+  try {
+    SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}` });
+    const saved = localStorage.getItem(DB_KEY);
+    if (saved) {
+      db = new SQL.Database(new Uint8Array(JSON.parse(saved)));
+      upgradeDB();
+    } else {
+      db = new SQL.Database();
+      createTables();
+      insertDemoData();
+      saveDB();
+    }
+    document.getElementById('loading-overlay').style.display = 'none';
+    const schoolName = getSetting('school_name');
+    if (!schoolName) {
+      showSetup();
+    } else {
+      currentLang = getSetting('lang') || 'ar';
+      applyLang();
+      initApp();
+    }
+  } catch(e) {
+    document.getElementById('loading-overlay').innerHTML =
+      `<div style="color:#ff6b6b;text-align:center;padding:20px"><div style="font-size:36px">⚠️</div><div>خطأ: ${e.message}</div></div>`;
+  }
+}
+
+function upgradeDB() {
+  try { db.run('ALTER TABLE attendance ADD COLUMN justified INTEGER DEFAULT 0'); } catch(e){}
+  try { db.run('ALTER TABLE attendance ADD COLUMN just_type TEXT DEFAULT ""'); } catch(e){}
+  try { db.run('ALTER TABLE attendance ADD COLUMN just_note TEXT DEFAULT ""'); } catch(e){}
+  try { db.run('ALTER TABLE attendance ADD COLUMN just_doc TEXT DEFAULT ""'); } catch(e){}
+  try { db.run('ALTER TABLE attendance ADD COLUMN just_by TEXT DEFAULT ""'); } catch(e){}
+}
+
+function createTables() {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS students (id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,class_name TEXT,parent_name TEXT,parent_phone TEXT,parent_email TEXT,secret_code TEXT,absence_count INTEGER DEFAULT 0,created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS teachers (id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,subject TEXT,class_ref TEXT,phone TEXT,email TEXT,password TEXT DEFAULT '1234',created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS attendance (id INTEGER PRIMARY KEY AUTOINCREMENT,student_id INTEGER,student_name TEXT,class_name TEXT,status TEXT,subject TEXT,teacher_id INTEGER,teacher_name TEXT,date TEXT,time TEXT,delay_minutes INTEGER DEFAULT 0,note TEXT,registered_by TEXT DEFAULT 'teacher',justified INTEGER DEFAULT 0,just_type TEXT DEFAULT '',just_note TEXT DEFAULT '',just_doc TEXT DEFAULT '',just_by TEXT DEFAULT '');
+    CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT,student_id INTEGER,student_name TEXT,parent_name TEXT,parent_phone TEXT,parent_email TEXT,message_type TEXT,message_text TEXT,channel TEXT DEFAULT 'sms',sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,status TEXT DEFAULT 'sent');
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT);
+  `);
+}
+
+function insertDemoData() {
+  const demo = [
+    {name:'أحمد بن علي',cl:'السنة الأولى أ',parent:'علي بن علي',phone:'0551234001',email:'ali001@gmail.com',code:'1001'},
+    {name:'فاطمة الزهراء',cl:'السنة الأولى أ',parent:'محمد الزهراء',phone:'0551234002',email:'zahra002@gmail.com',code:'1002'},
+    {name:'يوسف كريم',cl:'السنة الأولى أ',parent:'كريم يوسف',phone:'0551234003',email:'karim003@gmail.com',code:'1003'},
+    {name:'زينب حمزة',cl:'السنة الأولى ب',parent:'حمزة زينب',phone:'0551234004',email:'hamza004@gmail.com',code:'1004'},
+    {name:'عمر فاروق',cl:'السنة الأولى ب',parent:'فاروق عمر',phone:'0551234005',email:'farouk005@gmail.com',code:'1005'},
+    {name:'ليلى مصطفى',cl:'السنة الثانية أ',parent:'مصطفى ليلى',phone:'0551234006',email:'mustafa006@gmail.com',code:'2001'},
+    {name:'رشيد بن حمو',cl:'السنة الثانية أ',parent:'بن حمو رشيد',phone:'0551234007',email:'benhamou007@gmail.com',code:'2002'},
+    {name:'آمنة سلام',cl:'السنة الثانية ب',parent:'سلام آمنة',phone:'0551234008',email:'salam008@gmail.com',code:'2003'},
+    {name:'إلياس زروق',cl:'السنة الثالثة أ',parent:'زروق إلياس',phone:'0551234009',email:'zerrouk009@gmail.com',code:'3001'},
+    {name:'سارة منصوري',cl:'السنة الثالثة أ',parent:'منصوري سارة',phone:'0551234010',email:'mansouri010@gmail.com',code:'3002'},
+    {name:'كمال درارني',cl:'السنة الثالثة ب',parent:'درارني كمال',phone:'0551234011',email:'drarni011@gmail.com',code:'3003'},
+    {name:'هناء بوخالفة',cl:'السنة الرابعة أ',parent:'بوخالفة هناء',phone:'0551234012',email:'boukh012@gmail.com',code:'4001'},
+    {name:'ياسين بن موسى',cl:'السنة الرابعة أ',parent:'بن موسى ياسين',phone:'0551234013',email:'moussa013@gmail.com',code:'4002'},
+    {name:'نادية حميدي',cl:'السنة الرابعة ب',parent:'حميدي نادية',phone:'0551234014',email:'hamidi014@gmail.com',code:'4003'},
+    {name:'بلال عيساوي',cl:'السنة الخامسة أ',parent:'عيساوي بلال',phone:'0551234015',email:'issaoui015@gmail.com',code:'5001'},
+    {name:'صفاء قسوري',cl:'السنة الخامسة أ',parent:'قسوري صفاء',phone:'0551234016',email:'kasouri016@gmail.com',code:'5002'},
+    {name:'رامي بن شيخ',cl:'السنة الخامسة ب',parent:'بن شيخ رامي',phone:'0551234017',email:'bsheikh017@gmail.com',code:'5003'},
+    {name:'شيماء بغدادي',cl:'السنة الخامسة ب',parent:'بغدادي شيماء',phone:'0551234018',email:'baghdadi018@gmail.com',code:'5004'},
+  ];
+  const s = db.prepare('INSERT INTO students (name,class_name,parent_name,parent_phone,parent_email,secret_code) VALUES (?,?,?,?,?,?)');
+  demo.forEach(d => s.run([d.name,d.cl,d.parent,d.phone,d.email,d.code]));
+  s.free();
+  const teachers = [
+    {n:'الأستاذ بوعلام سعيدي',sub:'اللغة العربية',cl:'السنة الأولى أ',ph:'0557001001',em:'saidi@school.dz'},
+    {n:'الأستاذة فتيحة بلقاسم',sub:'اللغة الفرنسية',cl:'السنة الثانية أ',ph:'0557001002',em:'belkasem@school.dz'},
+    {n:'الأستاذ يحيى بن عمر',sub:'اللغة الإنجليزية',cl:'السنة الثالثة أ',ph:'0557001003',em:'benomar@school.dz'},
+    {n:'الأستاذ حكيم بلهادي',sub:'التربية البدنية',cl:'',ph:'0557001004',em:'belhadi@school.dz'},
+    {n:'المديرة سامية بوزيد',sub:'مدير',cl:'',ph:'0557001005',em:'directrice@school.dz'},
+  ];
+  const t2 = db.prepare('INSERT INTO teachers (name,subject,class_ref,phone,email) VALUES (?,?,?,?,?)');
+  teachers.forEach(tc => t2.run([tc.n,tc.sub,tc.cl,tc.ph,tc.em]));
+  t2.free();
+  const today = new Date().toISOString().split('T')[0];
+  db.run(`INSERT INTO attendance (student_id,student_name,class_name,status,subject,teacher_id,teacher_name,date,time,delay_minutes,note,justified) VALUES
+    (1,'أحمد بن علي','السنة الأولى أ','present','اللغة العربية',1,'الأستاذ بوعلام سعيدي','${today}','08:05',0,'',0),
+    (2,'فاطمة الزهراء','السنة الأولى أ','absent','اللغة العربية',1,'الأستاذ بوعلام سعيدي','${today}','08:05',0,'',0),
+    (3,'يوسف كريم','السنة الأولى أ','late','اللغة العربية',1,'الأستاذ بوعلام سعيدي','${today}','08:22',22,'',0)`);
+  db.run(`INSERT INTO messages (student_id,student_name,parent_name,parent_phone,parent_email,message_type,message_text,channel) VALUES
+    (2,'فاطمة الزهراء','محمد الزهراء','0551234002','zahra002@gmail.com','absent','غياب فاطمة الزهراء اليوم','sms'),
+    (3,'يوسف كريم','كريم يوسف','0551234003','karim003@gmail.com','late','تأخر يوسف كريم 22 دقيقة','email')`);
+  db.run(`INSERT OR IGNORE INTO settings VALUES ('school_name','')`);
+  db.run(`INSERT OR IGNORE INTO settings VALUES ('wilaya','19 - سطيف')`);
+  db.run(`INSERT OR IGNORE INTO settings VALUES ('lang','ar')`);
+}
+
+function saveDB() {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(Array.from(db.export()))); } catch(e){ console.warn('localStorage save failed:', e.message); }
+}
+function run(sql, p=[]) { db.run(sql,p); saveDB(); }
+function query(sql, p=[]) {
+  try {
+    const r = db.exec(sql,p);
+    if(!r.length) return [];
+    return r[0].values.map(row => { const o={}; r[0].columns.forEach((c,i)=>o[c]=row[i]); return o; });
+  } catch(e){ return []; }
+}
+function getSetting(k) { return query('SELECT value FROM settings WHERE key=?',[k])[0]?.value||''; }
+
+let setupLang = 'ar';
+function showSetup() {
+  populateWilayaSelect('setup-wilaya');
+  document.getElementById('setup-overlay').style.display='flex';
+  document.getElementById('app').style.display='none';
+}
+function selectSetupLang(lang) {
+  setupLang = lang;
+  document.querySelectorAll('.lang-setup-btn').forEach(b => {
+    const active = b.dataset.lang===lang;
+    b.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+    b.style.background = active ? '#e8f0fe' : '#fff';
+    b.style.color = active ? 'var(--primary)' : 'var(--text3)';
+    b.style.fontWeight = active ? '700' : '500';
+  });
+  const tSetup = T[lang]||T.ar;
+  const els = {
+    'lbl-setup-wilaya': tSetup.lblWilaya,
+    'lbl-setup-school': tSetup.lblSchool,
+    'lbl-setup-lang':   tSetup.lblLang,
+    'setup-btn-txt':    tSetup.setupBtn,
+    'setup-title':      tSetup.setupTitle,
+    'setup-sub':        tSetup.setupSub,
+  };
+  Object.entries(els).forEach(([id,txt]) => { const el=document.getElementById(id); if(el) el.textContent=txt; });
+  const card = document.querySelector('.setup-card');
+  if(card) card.style.direction = lang==='ar'?'rtl':'ltr';
+}
+function setupSchool() {
+  const wilaya = document.getElementById('setup-wilaya').value;
+  const name = document.getElementById('setup-school-input').value.trim();
+  if(!name) { alert('يرجى إدخال اسم المدرسة'); return; }
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['school_name',name]);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['wilaya',wilaya]);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['lang',setupLang]);
+  currentLang = setupLang;
+  document.getElementById('setup-overlay').style.display='none';
+  document.getElementById('app').style.display='flex';
+  applyLang();
+  initApp();
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['lang',lang]);
+  applyLang();
+  loadDashboard();
+}
+function applyLang() {
+  t = T[currentLang]||T.ar;
+  const isRtl = currentLang==='ar';
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
+  document.getElementById('app-title').textContent = t.appTitle;
+  document.getElementById('sb-title').textContent = t.sbTitle;
+  document.querySelectorAll('.lang-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['ar','fr','en'][i]===currentLang);
+  });
+  buildNav();
+  applyText('loading-txt', t.loading);
+  applyText('btn-add-att', t.btnAddAtt);
+  const schoolName = getSetting('school_name');
+  const wilaya = getSetting('wilaya');
+  const schoolNameEl = document.getElementById('hdr-school-name');
+  if(schoolNameEl) schoolNameEl.textContent = schoolName || t.appTitle;
+  applyText('sb-school-name', schoolName);
+  applyText('hdr-wilaya', wilaya);
+  document.getElementById('hdr-sub').textContent = new Date().toLocaleDateString(
+    currentLang==='fr'?'fr-DZ':currentLang==='en'?'en-GB':'ar-DZ',
+    {weekday:'long',year:'numeric',month:'long',day:'numeric'}
+  );
+  const ids = ['ttl-recent-att','ttl-last-msgs','ttl-manual-att','ttl-code-att','ttl-face-att','ttl-teachers','ttl-schedule','ttl-subjects','ttl-weekly','ttl-general','ttl-send-msg','ttl-msg-log','ttl-school-set','ttl-notif-set','ttl-db-set'];
+  const keys = ['ttlRecentAtt','ttlLastMsgs','ttlManualAtt','ttlCodeAtt','ttlFaceAtt','ttlTeachers','ttlSchedule','ttlSubjects','ttlWeekly','ttlGeneral','ttlSendMsg','ttlMsgLog','ttlSchoolSet','ttlNotifSet','ttlDbSet'];
+  ids.forEach((id,i)=>applyText(id,t[keys[i]]));
+  const lblMap = {
+    'lbl-class':'lblClass','lbl-teacher':'lblTeacher','lbl-subject':'lblSubject','lbl-date':'lblDate',
+    'lbl-pick-stu':'lblPickStu','lbl-enter-code':'lblEnterCode','lbl-face-stu':'lblFaceStu',
+    'lbl-rep-date':'lblRepDate','lbl-rep-class':'lblRepClass',
+    'lbl-msg-stu':'lblMsgStu','lbl-msg-type':'lblMsgType','lbl-msg-txt':'lblMsgTxt',
+    'lbl-wilaya-set':'lblWilayaSet','lbl-school-name-set':'lblSchoolNameSet','lbl-principal-set':'lblPrincipalSet','lbl-session-set':'lblSessionSet',
+    'lbl-absent-msg-set':'lblAbsentMsgSet','lbl-late-msg-set':'lblLateMsgSet',
+    'lbl-m-name':'lblMName','lbl-m-class':'lblMClass','lbl-m-parent':'lblMParent','lbl-m-phone':'lblMPhone','lbl-m-email':'lblMEmail','lbl-m-code':'lblMCode',
+    'lbl-m-subject':'lblMSubject','lbl-m-tch-class':'lblMTchClass','lbl-m-pass':'lblMPass',
+    'lbl-just-type':'lblJustType','lbl-just-doc':'lblJustDoc','lbl-just-note':'lblJustNote','lbl-just-by':'lblJustBy',
+  };
+  Object.entries(lblMap).forEach(([id,key])=>applyText(id,t[key]));
+  const btnMap = {
+    'btn-save-att':'btnSaveAtt','btn-all-present':'btnAllPresent','btn-verify':'btnVerify',
+    'btn-cam':'btnCam','btn-scan':'btnScan','btn-add-stu':'btnAddStu','btn-export-stu':'btnExportStu',
+    'btn-add-tch':'btnAddTch','btn-preview':'btnPreview','btn-send-msg':'btnSendMsg',
+    'btn-save-set':'btnSaveSet','btn-test-notif':'btnTestNotif',
+    'btn-exp-db':'btnExpDb','btn-reset-db':'btnResetDb','btn-db-info':'btnDbInfo',
+    'btn-save-stu':'btnSaveStu','btn-cancel-stu':'btnCancelStu',
+    'btn-save-tch':'btnSaveTch','btn-cancel-tch':'btnCancelTch','btn-save-just':'btnSaveJust',
+  };
+  Object.entries(btnMap).forEach(([id,key])=>applyText(id,t[key]));
+  const ss = document.getElementById('stu-search');
+  if(ss) ss.placeholder = t.searchPlaceholder;
+  buildAttTabs();
+  buildRepTabs();
+  buildTh('th-recent', t.thRecent);
+  buildTh('th-students', t.thStudents);
+  buildTh('th-teachers', t.thTeachers);
+  buildTh('th-daily', t.thDaily);
+  buildTh('th-msgs', t.thMsgs);
+  renderSchedule();
+  renderSubjects();
+  const savedWilaya = getSetting('wilaya');
+  populateWilayaSelect('set-wilaya');
+  const swEl = document.getElementById('set-wilaya');
+  if(swEl && savedWilaya) swEl.value = savedWilaya;
+  populateWilayaSelect('rep-class', true, t.allClasses);
+  populateWilayaSelect('stu-filter-class', true, t.allClasses);
+}
+
+function applyText(id, txt) { const el=document.getElementById(id); if(el&&txt!==undefined) el.textContent=txt; }
+function buildTh(id, cols) { const el=document.getElementById(id); if(!el) return; el.innerHTML=cols.map(c=>`<th>${c}</th>`).join(''); }
+function buildNav() {
+  const nav = document.getElementById('sb-nav');
+  nav.innerHTML = t.nav.map((label,i) => `
+    <div class="nav-item" onclick="showPage('${t.navKeys[i]}')" data-page="${t.navKeys[i]}">
+      <span class="nav-icon">${label.split(' ')[0]}</span>
+      <span>${label.substring(label.indexOf(' ')+1)}</span>
+    </div>`).join('');
+}
+function buildAttTabs() {
+  const tabs = document.getElementById('att-tabs');
+  if(!tabs) return;
+  tabs.innerHTML = t.attTabs.map((lbl,i)=>
+    `<div class="tab${i===0?' active':''}" onclick="switchAttTab('${['manual','code','face'][i]}')">${lbl}</div>`
+  ).join('');
+}
+function buildRepTabs() {
+  const tabs = document.getElementById('rep-tabs');
+  if(!tabs) return;
+  tabs.innerHTML = t.repTabs.map((lbl,i)=>
+    `<div class="tab${i===0?' active':''}" onclick="switchRepTab('${['daily','weekly','stats'][i]}')">${lbl}</div>`
+  ).join('');
+}
+function populateWilayaSelect(id, classMode=false, allText='') {
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(classMode) {
+    el.innerHTML = `<option value="">${allText}</option>` + CLASSES.map(c=>`<option value="${c}">${c}</option>`).join('');
+    return;
+  }
+  el.innerHTML = `<option value="">--</option>` + WILAYAS.map(w=>`<option value="${w}">${w}</option>`).join('');
+  const saved = getSetting('wilaya');
+  if(saved) el.value = saved;
+}
+
+function initApp() {
+  document.getElementById('app').style.display='flex';
+  populateSelects();
+  loadDashboard();
+  loadStudents();
+  loadTeachers();
+  loadMessages();
+  setDefaultDates();
+  loadSettings();
+  renderSchedule();
+  renderSubjects();
+}
+
+function populateSelects() {
+  ['att-class','stu-class','tch-class'].forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.innerHTML = '<option value="">--</option>' + CLASSES.map(c=>`<option value="${c}">${c}</option>`).join('');
+  });
+  const teachers = query('SELECT id,name FROM teachers ORDER BY name');
+  const at = document.getElementById('att-teacher');
+  if(at) at.innerHTML = '<option value="">--</option>' + teachers.map(tc=>`<option value="${tc.id}">${tc.name}</option>`).join('');
+  const allStu = query('SELECT id,name,class_name FROM students ORDER BY name');
+  ['code-student','face-student','msg-student'].forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.innerHTML = '<option value="">--</option>' + allStu.map(s=>`<option value="${s.id}">${s.name} (${s.class_name})</option>`).join('');
+  });
+  ['rep-class','stu-filter-class'].forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.innerHTML = `<option value="">${t.allClasses||'--'}</option>` + CLASSES.map(c=>`<option value="${c}">${c}</option>`).join('');
+  });
+}
+
+function setDefaultDates() {
+  const today = new Date().toISOString().split('T')[0];
+  ['att-date','rep-date'].forEach(id => { const e=document.getElementById(id); if(e) e.value=today; });
+}
+
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const pg = document.getElementById(`page-${page}`);
+  if(pg) pg.classList.add('active');
+  document.querySelectorAll(`.nav-item[data-page="${page}"]`).forEach(n=>n.classList.add('active'));
+  if(page==='dashboard') loadDashboard();
+  if(page==='reports') { loadDailyReport(); loadWeeklyReport(); loadGeneralStats(); }
+  if(page==='messages') loadMessages();
+}
+
+function loadDashboard() {
+  const today = new Date().toISOString().split('T')[0];
+  const present = query(`SELECT COUNT(*) c FROM attendance WHERE date=? AND status='present'`,[today])[0]?.c||0;
+  const absent = query(`SELECT COUNT(*) c FROM attendance WHERE date=? AND status='absent'`,[today])[0]?.c||0;
+  const late = query(`SELECT COUNT(*) c FROM attendance WHERE date=? AND status='late'`,[today])[0]?.c||0;
+  const total = query('SELECT COUNT(*) c FROM students')[0]?.c||0;
+  document.getElementById('stat-grid').innerHTML = `
+    <div class="stat-card green"><div class="stat-val">${present}</div><div class="stat-lbl">${t.statPresent}</div><div class="stat-icon">✅</div></div>
+    <div class="stat-card red"><div class="stat-val">${absent}</div><div class="stat-lbl">${t.statAbsent}</div><div class="stat-icon">❌</div></div>
+    <div class="stat-card orange"><div class="stat-val">${late}</div><div class="stat-lbl">${t.statLate}</div><div class="stat-icon">⏰</div></div>
+    <div class="stat-card blue"><div class="stat-val">${total}</div><div class="stat-lbl">${t.statTotal}</div><div class="stat-icon">👨‍🎓</div></div>
+  `;
+  const recent = query('SELECT * FROM attendance ORDER BY id DESC LIMIT 10');
+  document.getElementById('recent-tbody').innerHTML = recent.map(r=>`
+    <tr><td><strong>${r.student_name}</strong></td><td>${r.class_name}</td><td>${statusBadge(r.status,r.justified)}</td><td>${r.time||'-'}</td></tr>`
+  ).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text3)">${t.noData}</td></tr>`;
+  const msgs = query('SELECT * FROM messages ORDER BY id DESC LIMIT 5');
+  document.getElementById('last-messages').innerHTML = msgs.map(m=>`
+    <div style="padding:9px;border-bottom:1px solid var(--border);font-size:12px">
+      <strong>${m.student_name}</strong> — <span class="badge ${m.message_type==='absent'?'badge-absent':m.message_type==='late'?'badge-late':'badge-present'}">${t.msgTypeLabels[m.message_type]||m.message_type}</span>
+      <br><span style="color:var(--text3)">${m.parent_phone} • ${m.sent_at?.substring(0,16)||''}</span>
+    </div>`).join('') || `<p style="color:var(--text3);font-size:12px">${t.noData}</p>`;
+}
+
+function statusBadge(s, justified) {
+  if((s==='absent'||s==='late') && justified) return `<span class="badge badge-justified">${t.statusExcused}</span>`;
+  const map = {
+    present:{cls:'badge-present',lbl:()=>t.statusPresent},
+    absent:{cls:'badge-absent',lbl:()=>t.statusAbsent},
+    late:{cls:'badge-late',lbl:()=>t.statusLate},
+    excused:{cls:'badge-excused',lbl:()=>t.statusExcused}
+  };
+  const entry = map[s]||map.present;
+  return `<span class="badge ${entry.cls}">${entry.lbl()}</span>`;
+}
+
+function switchAttTab(tab) {
+  ['manual','code','face'].forEach(t2=>document.getElementById(`att-${t2}`).classList.toggle('hidden',t2!==tab));
+  document.querySelectorAll('#att-tabs .tab').forEach((tb,i)=>tb.classList.toggle('active',['manual','code','face'][i]===tab));
+}
+
+function loadStudentsForAtt() {
+  const cls = document.getElementById('att-class').value;
+  if(!cls){ document.getElementById('att-student-list').innerHTML=''; return; }
+  const students = query('SELECT * FROM students WHERE class_name=? ORDER BY name',[cls]);
+  document.getElementById('att-student-list').innerHTML = `
+    <table>
+      <thead><tr><th>#</th><th>${t.thStudents[1]}</th><th>الحالة</th><th>⏱</th><th>ملاحظة</th><th>مبرر</th><th>نوع التبرير</th></tr></thead>
+      <tbody>${students.map((s,i)=>`
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${s.name}</strong></td>
+          <td>
+            <select id="status-${s.id}" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:12px" onchange="toggleJust(${s.id})">
+              <option value="present">✅ ${t.statusPresent}</option>
+              <option value="absent">❌ ${t.statusAbsent}</option>
+              <option value="late">⏰ ${t.statusLate}</option>
+              <option value="excused">📝 ${t.statusExcused}</option>
+            </select>
+          </td>
+          <td><input type="number" id="delay-${s.id}" min="0" max="120" value="0" style="width:60px;padding:5px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:12px"></td>
+          <td><input type="text" id="note-${s.id}" placeholder="..." style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:12px;width:130px"></td>
+          <td><input type="checkbox" id="just-${s.id}" style="width:16px;height:16px;cursor:pointer" onchange="toggleJustFields(${s.id})"></td>
+          <td>
+            <select id="just-type-${s.id}" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:12px;display:none">
+              <option value="medical">🏥 ${t.justTypeLabels.medical}</option>
+              <option value="family">👨‍👩‍👧 ${t.justTypeLabels.family}</option>
+              <option value="transport">🚌 ${t.justTypeLabels.transport}</option>
+              <option value="other">📋 ${t.justTypeLabels.other}</option>
+            </select>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+function toggleJustFields(id) {
+  const checked = document.getElementById(`just-${id}`)?.checked;
+  const typeEl = document.getElementById(`just-type-${id}`);
+  if(typeEl) typeEl.style.display = checked ? 'block' : 'none';
+}
+function toggleJust(id) {
+  const st = document.getElementById(`status-${id}`)?.value;
+  const justEl = document.getElementById(`just-${id}`);
+  const typeEl = document.getElementById(`just-type-${id}`);
+  if(justEl && (st==='absent'||st==='late')) {
+    justEl.parentElement.style.opacity='1';
+  } else if(justEl) {
+    justEl.checked=false;
+    justEl.parentElement.style.opacity='0.3';
+    if(typeEl) typeEl.style.display='none';
+  }
+}
+
+function markAllPresent() {
+  const cls = document.getElementById('att-class').value;
+  query('SELECT id FROM students WHERE class_name=?',[cls]).forEach(s=>{
+    const el=document.getElementById(`status-${s.id}`);
+    if(el) el.value='present';
+  });
+}
+
+async function saveAllAttendance() {
+  const cls = document.getElementById('att-class').value;
+  const teacherId = document.getElementById('att-teacher').value;
+  const teacherName = document.getElementById('att-teacher').selectedOptions[0]?.text||'';
+  const subject = document.getElementById('att-subject').value;
+  const date = document.getElementById('att-date').value;
+  if(!cls||!date){ showToast(t.toastError,'orange'); return; }
+  const students = query('SELECT * FROM students WHERE class_name=?',[cls]);
+  let saved=0, notifPromises=[];
+  students.forEach(s=>{
+    const statusEl=document.getElementById(`status-${s.id}`);
+    if(!statusEl) return;
+    const status=statusEl.value;
+    const delay=parseInt(document.getElementById(`delay-${s.id}`)?.value||0);
+    const note=document.getElementById(`note-${s.id}`)?.value||'';
+    const justified=document.getElementById(`just-${s.id}`)?.checked?1:0;
+    const justType=document.getElementById(`just-type-${s.id}`)?.value||'';
+    const time=new Date().toTimeString().substring(0,5);
+    const existing=query('SELECT id FROM attendance WHERE student_id=? AND date=? AND subject=?',[s.id,date,subject]);
+    if(existing.length){
+      run('UPDATE attendance SET status=?,delay_minutes=?,note=?,teacher_id=?,teacher_name=?,justified=?,just_type=? WHERE id=?',
+        [status,delay,note,teacherId,teacherName,justified,justType,existing[0].id]);
+    } else {
+      run('INSERT INTO attendance (student_id,student_name,class_name,status,subject,teacher_id,teacher_name,date,time,delay_minutes,note,registered_by,justified,just_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [s.id,s.name,s.class_name,status,subject,teacherId,teacherName,date,time,delay,note,'teacher',justified,justType]);
+      if(status==='absent') run('UPDATE students SET absence_count=absence_count+1 WHERE id=?',[s.id]);
+    }
+    if((status==='absent'||status==='late') && !justified){
+      notifPromises.push(sendInstantNotification(s, status, delay, subject));
+    }
+    saved++;
+  });
+  showToast(`💾 ${saved} سجل — جاري إرسال الإشعارات...`,'green');
+  await Promise.allSettled(notifPromises);
+  loadDashboard();
+}
+
+function moveCode(i){ const v=document.getElementById(`cd${i}`).value; if(v&&i<3) document.getElementById(`cd${i+1}`).focus(); }
+function codeKey(e,i){ if(e.key==='Backspace'&&!document.getElementById(`cd${i}`).value&&i>0) document.getElementById(`cd${i-1}`).focus(); }
+function verifyCode(){
+  const code=[0,1,2,3].map(i=>document.getElementById(`cd${i}`).value).join('');
+  const sid=document.getElementById('code-student').value;
+  if(!sid||code.length<4){ showToast(t.toastError,'orange'); return; }
+  const stu=query('SELECT * FROM students WHERE id=? AND secret_code=?',[sid,code]);
+  const res=document.getElementById('code-result');
+  if(stu.length){
+    const s=stu[0],today=new Date().toISOString().split('T')[0],time=new Date().toTimeString().substring(0,5);
+    const h=parseInt(time.split(':')[0]),status=h>=8&&h<9?'present':'late',delay=status==='late'?(h-8)*60:0;
+    run('INSERT INTO attendance (student_id,student_name,class_name,status,date,time,delay_minutes,registered_by) VALUES (?,?,?,?,?,?,?,?)',
+      [s.id,s.name,s.class_name,status,today,time,delay,'code']);
+    res.innerHTML=`<div class="alert alert-success">✅ ${s.name} — ${s.class_name}</div>`;
+    showToast(`✅ ${s.name}`,'green');
+    if(status==='late') sendInstantNotification(s,'late',delay,'');
+    [0,1,2,3].forEach(i=>document.getElementById(`cd${i}`).value='');
+    loadDashboard();
+  } else {
+    res.innerHTML=`<div class="alert alert-danger">❌ ${t.toastError}</div>`;
+  }
+}
+
+async function startCamera(){
+  try {
+    const stream=await navigator.mediaDevices.getUserMedia({video:true});
+    document.getElementById('face-video').srcObject=stream;
+    document.getElementById('face-box').style.border='2px solid var(--accent)';
+    document.getElementById('scan-line').classList.remove('hidden');
+  } catch(e){ simulateFaceScan(); }
+}
+function simulateFaceScan(){
+  const sid=document.getElementById('face-student').value;
+  if(!sid){ showToast(t.toastError,'orange'); return; }
+  document.getElementById('scan-line').classList.remove('hidden');
+  document.getElementById('face-result').innerHTML=`<div class="alert alert-info">🔍 ...</div>`;
+  setTimeout(()=>{
+    const s=query('SELECT * FROM students WHERE id=?',[sid])[0];
+    if(!s) return;
+    const conf=(85+Math.random()*15).toFixed(1),today=new Date().toISOString().split('T')[0],time=new Date().toTimeString().substring(0,5);
+    run('INSERT INTO attendance (student_id,student_name,class_name,status,date,time,registered_by) VALUES (?,?,?,?,?,?,?)',
+      [s.id,s.name,s.class_name,'present',today,time,'face']);
+    document.getElementById('face-result').innerHTML=`<div class="alert alert-success">✅ ${s.name} — ${conf}%</div>`;
+    document.getElementById('scan-line').classList.add('hidden');
+    showToast(`✅ ${s.name}`,'green');
+    loadDashboard();
+  },2000);
+}
+
+function loadStudents(){
+  const search=(document.getElementById('stu-search')?.value||'').toLowerCase();
+  const cls=document.getElementById('stu-filter-class')?.value||'';
+  let sql='SELECT * FROM students WHERE 1=1',p=[];
+  if(search){sql+=' AND (LOWER(name) LIKE ? OR LOWER(parent_name) LIKE ?)';p.push(`%${search}%`,`%${search}%`);}
+  if(cls){sql+=' AND class_name=?';p.push(cls);}
+  sql+=' ORDER BY class_name,name';
+  const students=query(sql,p);
+  document.getElementById('students-tbody').innerHTML=students.map((s,i)=>`
+    <tr>
+      <td>${i+1}</td><td><strong>${s.name}</strong></td>
+      <td><span style="background:#e8f0fe;color:var(--primary);padding:2px 8px;border-radius:5px;font-size:11px">${s.class_name}</span></td>
+      <td>${s.parent_name||'-'}</td><td>${s.parent_phone||'-'}</td>
+      <td style="font-size:11px">${s.parent_email||'-'}</td>
+      <td><code style="background:#f0f0f0;padding:2px 6px;border-radius:4px">${s.secret_code||'----'}</code></td>
+      <td><span class="badge badge-absent">${s.absence_count||0} ${t.absenceCount}</span></td>
+      <td><div class="flex gap-8">
+        <button class="btn btn-info btn-sm" onclick="editStudent(${s.id})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteStudent(${s.id})">🗑️</button>
+      </div></td>
+    </tr>`).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--text3)">${t.noData}</td></tr>`;
+}
+function openAddStudentModal(){
+  document.getElementById('edit-stu-id').value='';
+  document.getElementById('modal-stu-title').textContent=t.modalStuTitle||'إضافة';
+  ['stu-name','stu-parent','stu-phone','stu-email','stu-code'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('modal-student').classList.remove('hidden');
+}
+function editStudent(id){
+  const s=query('SELECT * FROM students WHERE id=?',[id])[0];if(!s) return;
+  document.getElementById('edit-stu-id').value=id;
+  document.getElementById('modal-stu-title').textContent='تعديل';
+  document.getElementById('stu-name').value=s.name;
+  document.getElementById('stu-class').value=s.class_name;
+  document.getElementById('stu-parent').value=s.parent_name||'';
+  document.getElementById('stu-phone').value=s.parent_phone||'';
+  document.getElementById('stu-email').value=s.parent_email||'';
+  document.getElementById('stu-code').value=s.secret_code||'';
+  document.getElementById('modal-student').classList.remove('hidden');
+}
+function saveStudent(){
+  const id=document.getElementById('edit-stu-id').value;
+  const name=document.getElementById('stu-name').value.trim();
+  const cls=document.getElementById('stu-class').value;
+  if(!name||!cls){ showToast(t.toastError,'orange'); return; }
+  const fields=[name,cls,document.getElementById('stu-parent').value,document.getElementById('stu-phone').value,document.getElementById('stu-email').value,document.getElementById('stu-code').value];
+  if(id) run('UPDATE students SET name=?,class_name=?,parent_name=?,parent_phone=?,parent_email=?,secret_code=? WHERE id=?',[...fields,id]);
+  else run('INSERT INTO students (name,class_name,parent_name,parent_phone,parent_email,secret_code) VALUES (?,?,?,?,?,?)',fields);
+  closeModal('modal-student'); loadStudents(); populateSelects();
+  showToast(t.toastSaved,'green');
+}
+function deleteStudent(id){
+  if(!confirm(t.confirmDelete)) return;
+  run('DELETE FROM attendance WHERE student_id=?',[id]);
+  run('DELETE FROM students WHERE id=?',[id]);
+  loadStudents(); showToast(t.toastDeleted,'red');
+}
+function exportStudents(){
+  const s=query('SELECT * FROM students');
+  const csv=['#,Name,Class,Parent,Phone,Email,Code,Absences',...s.map((r,i)=>`${i+1},"${r.name}","${r.class_name}","${r.parent_name||''}","${r.parent_phone||''}","${r.parent_email||''}","${r.secret_code||''}",${r.absence_count||0}`)].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download='students.csv';a.click();
+  showToast(t.toastSent,'green');
+}
+
+function loadTeachers(){
+  const teachers=query('SELECT * FROM teachers ORDER BY name');
+  document.getElementById('teachers-tbody').innerHTML=teachers.map((tc,i)=>`
+    <tr><td>${i+1}</td><td><strong>${tc.name}</strong></td><td>${tc.subject||'-'}</td><td>${tc.class_ref||'-'}</td>
+    <td>${tc.phone||'-'}</td><td style="font-size:11px">${tc.email||'-'}</td>
+    <td><div class="flex gap-8">
+      <button class="btn btn-info btn-sm" onclick="editTeacher(${tc.id})">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteTeacher(${tc.id})">🗑️</button>
+    </div></td></tr>`).join('')||`<tr><td colspan="7" style="text-align:center;color:var(--text3)">${t.noData}</td></tr>`;
+}
+function openAddTeacherModal(){
+  document.getElementById('edit-tch-id').value='';
+  ['tch-name','tch-phone','tch-email','tch-pass'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('modal-teacher').classList.remove('hidden');
+}
+function editTeacher(id){
+  const tc=query('SELECT * FROM teachers WHERE id=?',[id])[0];if(!tc) return;
+  document.getElementById('edit-tch-id').value=id;
+  document.getElementById('tch-name').value=tc.name;
+  document.getElementById('tch-subject').value=tc.subject||'';
+  document.getElementById('tch-class').value=tc.class_ref||'';
+  document.getElementById('tch-phone').value=tc.phone||'';
+  document.getElementById('tch-email').value=tc.email||'';
+  document.getElementById('modal-teacher').classList.remove('hidden');
+}
+function saveTeacher(){
+  const id=document.getElementById('edit-tch-id').value;
+  const name=document.getElementById('tch-name').value.trim();
+  if(!name){ showToast(t.toastError,'orange'); return; }
+  const f=[name,document.getElementById('tch-subject').value,document.getElementById('tch-class').value,document.getElementById('tch-phone').value,document.getElementById('tch-email').value];
+  if(id) run('UPDATE teachers SET name=?,subject=?,class_ref=?,phone=?,email=? WHERE id=?',[...f,id]);
+  else run('INSERT INTO teachers (name,subject,class_ref,phone,email,password) VALUES (?,?,?,?,?,?)',[...f,document.getElementById('tch-pass').value||'1234']);
+  closeModal('modal-teacher'); loadTeachers(); populateSelects();
+  showToast(t.toastSaved,'green');
+}
+function deleteTeacher(id){
+  if(!confirm(t.confirmDelete)) return;
+  run('DELETE FROM teachers WHERE id=?',[id]);
+  loadTeachers(); showToast(t.toastDeleted,'red');
+}
+
+function openJustifyModal(attId){
+  const att=query('SELECT * FROM attendance WHERE id=?',[attId])[0];
+  if(!att) return;
+  document.getElementById('just-att-id').value=attId;
+  document.getElementById('just-modal-title').textContent=t.justModalTitle;
+  document.getElementById('just-student-info').innerHTML=
+    `👨‍🎓 <strong>${att.student_name}</strong> — ${att.class_name}<br>📅 ${att.date} | ⏰ ${att.time||'-'} | ${statusBadge(att.status,0)}`;
+  document.getElementById('just-type').value=att.just_type||'medical';
+  document.getElementById('just-doc').value=att.just_doc||'';
+  document.getElementById('just-note').value=att.just_note||'';
+  document.getElementById('just-by').value=att.just_by||'teacher';
+  document.getElementById('modal-justify').classList.remove('hidden');
+}
+function saveJustification(){
+  const id=document.getElementById('just-att-id').value;
+  const type=document.getElementById('just-type').value;
+  const doc=document.getElementById('just-doc').value;
+  const note=document.getElementById('just-note').value;
+  const by=document.getElementById('just-by').value;
+  run('UPDATE attendance SET justified=1,just_type=?,just_doc=?,just_note=?,just_by=? WHERE id=?',[type,doc,note,by,id]);
+  closeModal('modal-justify');
+  showToast(`✅ ${t.justifiedLabel}`,'green');
+  loadDailyReport(); loadDashboard();
+}
+
+function switchRepTab(tab){
+  ['daily','weekly','stats'].forEach(tp=>document.getElementById(`rep-${tp}`).classList.toggle('hidden',tp!==tab));
+  document.querySelectorAll('#rep-tabs .tab').forEach((tb,i)=>tb.classList.toggle('active',['daily','weekly','stats'][i]===tab));
+}
+function loadDailyReport(){
+  const date=document.getElementById('rep-date')?.value;
+  const cls=document.getElementById('rep-class')?.value;
+  if(!date) return;
+  let sql='SELECT * FROM attendance WHERE date=?',p=[date];
+  if(cls){sql+=' AND class_name=?';p.push(cls);}
+  sql+=' ORDER BY class_name,student_name';
+  const records=query(sql,p);
+  document.getElementById('daily-tbody').innerHTML=records.map(r=>`
+    <tr>
+      <td><strong>${r.student_name}</strong></td><td>${r.class_name}</td>
+      <td>${statusBadge(r.status,r.justified)}</td>
+      <td>${r.justified?`<span class="badge badge-justified">${t.justTypeLabels[r.just_type]||r.just_type}</span>`:
+        `<span style="color:var(--text3);font-size:11px">${t.notJustifiedLabel}</span>`}</td>
+      <td>${r.subject||'-'}</td><td>${r.teacher_name||'-'}</td><td>${r.time||'-'}</td>
+      <td>${(r.status==='absent'||r.status==='late')?`<button class="btn btn-sm ${r.justified?'btn-outline':'btn-warning'}" onclick="openJustifyModal(${r.id})">${t.btnJustify}</button>`:'-'}</td>
+    </tr>`).join('')||`<tr><td colspan="8" style="text-align:center;color:var(--text3)">${t.noData}</td></tr>`;
+}
+function loadWeeklyReport(){
+  const stats=query(`SELECT class_name,
+    SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) as present,
+    SUM(CASE WHEN status='absent' THEN 1 ELSE 0 END) as absent,
+    SUM(CASE WHEN status='late' THEN 1 ELSE 0 END) as late,
+    SUM(CASE WHEN justified=1 THEN 1 ELSE 0 END) as justified,
+    COUNT(*) as total
+    FROM attendance WHERE date>=date('now','-7 days') GROUP BY class_name ORDER BY class_name`);
+  document.getElementById('weekly-stats').innerHTML=`<table>
+    <thead><tr>${t.thWeekly.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${stats.map(s=>`<tr>
+      <td><strong>${s.class_name}</strong></td>
+      <td><span class="badge badge-present">${s.present}</span></td>
+      <td><span class="badge badge-absent">${s.absent}</span></td>
+      <td><span class="badge badge-late">${s.late}</span></td>
+      <td><span class="badge badge-justified">${s.justified}</span></td>
+      <td>${s.total}</td>
+      <td><div style="display:flex;align-items:center;gap:7px"><div style="flex:1;height:7px;background:#e2e8f0;border-radius:4px;overflow:hidden"><div style="height:100%;background:var(--success);width:${s.total?Math.round(s.present/s.total*100):0}%;border-radius:4px"></div></div><span style="font-size:12px;font-weight:600">${s.total?Math.round(s.present/s.total*100):0}%</span></div></td>
+    </tr>`).join('')||`<tr><td colspan="7" style="text-align:center;color:var(--text3)">${t.noData}</td></tr>`}</tbody></table>`;
+}
+function loadGeneralStats(){
+  const total=query('SELECT COUNT(*) c FROM students')[0]?.c||0;
+  const totalAtt=query('SELECT COUNT(*) c FROM attendance')[0]?.c||0;
+  const totalAbsent=query(`SELECT COUNT(*) c FROM attendance WHERE status='absent'`)[0]?.c||0;
+  const totalJust=query('SELECT COUNT(*) c FROM attendance WHERE justified=1')[0]?.c||0;
+  const totalMsg=query('SELECT COUNT(*) c FROM messages')[0]?.c||0;
+  const top=query(`SELECT student_name,class_name,COUNT(*) cnt FROM attendance WHERE status='absent' GROUP BY student_id ORDER BY cnt DESC LIMIT 5`);
+  document.getElementById('general-stats').innerHTML=`
+    <div class="stat-grid" style="margin-bottom:16px">
+      <div class="stat-card blue"><div class="stat-val">${total}</div><div class="stat-lbl">${t.statTotal}</div></div>
+      <div class="stat-card green"><div class="stat-val">${totalAtt}</div><div class="stat-lbl">Total</div></div>
+      <div class="stat-card red"><div class="stat-val">${totalAbsent}</div><div class="stat-lbl">${t.statAbsent}</div></div>
+      <div class="stat-card orange"><div class="stat-val">${totalMsg}</div><div class="stat-lbl">📱 Messages</div></div>
+    </div>
+    <div style="margin-bottom:8px"><span class="badge badge-justified">${totalJust}</span> ${t.justifiedLabel}</div>
+    <table><thead><tr><th>#</th><th>${t.thStudents[1]}</th><th>${t.thStudents[2]}</th><th>${t.absenceCount}</th></tr></thead>
+    <tbody>${top.map((s,i)=>`<tr><td>${i+1}</td><td><strong>${s.student_name}</strong></td><td>${s.class_name}</td><td><span class="badge badge-absent">${s.cnt}</span></td></tr>`).join('')}</tbody></table>`;
+}
+
+// ── EMAILJS & NOTIFICATIONS ──────────────────────────────────
+let emailJSReady = false;
+
+function loadNotifConfig() {
+  const pubKey  = getSetting('ejs_pub_key');
+  const service = getSetting('ejs_service');
+  const f = id => document.getElementById(id);
+  if(f('ejs-pub-key'))    f('ejs-pub-key').value    = pubKey||'';
+  if(f('ejs-service'))    f('ejs-service').value     = service||'';
+  if(f('ejs-tmpl-absent'))f('ejs-tmpl-absent').value = getSetting('ejs_tmpl_absent')||'';
+  if(f('ejs-tmpl-late'))  f('ejs-tmpl-late').value   = getSetting('ejs_tmpl_late')||'';
+  if(f('sms-webhook'))    f('sms-webhook').value     = getSetting('sms_webhook')||'';
+  if(pubKey && service) {
+    try { emailjs.init(pubKey); emailJSReady=true; setEmailJSDot(true); }
+    catch(e){ emailJSReady=false; setEmailJSDot(false); }
+  } else { setEmailJSDot(false); }
+}
+
+function setEmailJSDot(on) {
+  ['emailjs-dot','emailjs-dot2'].forEach(id=>{ const d=document.getElementById(id); if(d) d.className=`status-dot ${on?'on':'off'}`; });
+  const lbl=document.getElementById('emailjs-status-label');
+  if(lbl) lbl.innerHTML=`<span class="status-dot ${on?'on':'off'}"></span> ${on?'✅ مُفعَّل':'❌ غير مُفعَّل'}`;
+}
+
+function saveEmailJSConfig() {
+  const pub=document.getElementById('ejs-pub-key')?.value.trim();
+  const svc=document.getElementById('ejs-service')?.value.trim();
+  if(!pub||!svc){ showToast('❗ أدخل Public Key و Service ID','orange'); return; }
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['ejs_pub_key',pub]);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['ejs_service',svc]);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['ejs_tmpl_absent',document.getElementById('ejs-tmpl-absent')?.value.trim()||'']);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['ejs_tmpl_late',document.getElementById('ejs-tmpl-late')?.value.trim()||'']);
+  try { emailjs.init(pub); emailJSReady=true; setEmailJSDot(true); showToast('✅ EmailJS مُفعَّل بنجاح','green'); }
+  catch(e){ emailJSReady=false; setEmailJSDot(false); showToast('❗ خطأ في EmailJS: '+e.message,'red'); }
+}
+
+async function testEmailJS() {
+  if(!emailJSReady){ showToast('❗ فعّل EmailJS أولاً','orange'); return; }
+  try {
+    await emailjs.send(getSetting('ejs_service'), getSetting('ejs_tmpl_absent')||'template_absent', {
+      to_email:'test@example.com', to_name:'ولي الأمر', student_name:'تجريبي',
+      class_name:'السنة الأولى أ', date:new Date().toLocaleDateString('ar-DZ'),
+      school_name:getSetting('school_name')||'مدرسة أمان', status:'غياب', message:'رسالة تجريبية'
+    });
+    showNotif('📧 EmailJS', 'تم الإرسال التجريبي بنجاح', 'success');
+  } catch(e) { showToast('❌ '+( e.text||e.message||''), 'red'); }
+}
+
+function saveSMSConfig() {
+  const wh=document.getElementById('sms-webhook')?.value.trim();
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['sms_webhook',wh||'']);
+  showToast('✅ تم حفظ Webhook','green');
+}
+async function testSMSWebhook() {
+  const wh=getSetting('sms_webhook');
+  if(!wh){ showToast('❗ أدخل Webhook URL','orange'); return; }
+  try {
+    await fetch(wh,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({test:true,student:'تلميذ تجريبي',phone:'0551234000',message:'رسالة تجريبية',school:getSetting('school_name')})});
+    showToast('✅ SMS Webhook يعمل','green');
+  } catch(e){ showToast('⚠️ تحقق من الـ Webhook (CORS)','orange'); }
+}
+
+async function sendInstantNotification(student, status, delay=0, subject='') {
+  const schoolName=getSetting('school_name')||'مدرسة أمان';
+  const today=new Date().toLocaleDateString('ar-DZ');
+  const time=new Date().toLocaleTimeString('ar-DZ',{hour:'2-digit',minute:'2-digit'});
+  const msgText = status==='absent'
+    ? (getSetting('set_absent_msg')||`عزيزي ولي أمر ${student.parent_name}، غياب ${student.name} اليوم ${today} في مدرسة ${schoolName}.`)
+        .replace('{name}',student.parent_name).replace('{student}',student.name).replace('{date}',today).replace('{school}',schoolName)
+    : (getSetting('set_late_msg')||`عزيزي ولي أمر ${student.parent_name}، تأخر ${student.name} ${delay} دقيقة اليوم ${today}. مدرسة ${schoolName}.`)
+        .replace('{name}',student.parent_name).replace('{student}',student.name).replace('{date}',today).replace('{delay}',delay).replace('{school}',schoolName);
+  const nid=showNotif(
+    status==='absent'?`❌ غياب — ${student.name}`:`⏰ تأخر — ${student.name}`,
+    `<span class="notif-sending"><span class="dot-spin"></span> جاري الإرسال...</span>`,
+    status==='absent'?'danger':'warning', false
+  );
+  let emailOK=false, smsOK=false;
+  if(emailJSReady && student.parent_email) {
+    try {
+      await emailjs.send(getSetting('ejs_service'),
+        status==='absent'?(getSetting('ejs_tmpl_absent')||'template_absent'):(getSetting('ejs_tmpl_late')||'template_late'),
+        {to_email:student.parent_email,to_name:student.parent_name||'ولي الأمر',
+         student_name:student.name,class_name:student.class_name,date:today,time,delay:delay+'',
+         subject,school_name:schoolName,status:status==='absent'?'غائب':'متأخر',message:msgText});
+      emailOK=true;
+    } catch(e){ console.warn('EmailJS:',e); }
+  }
+  const wh=getSetting('sms_webhook');
+  if(wh && student.parent_phone) {
+    try {
+      await fetch(wh,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({to:student.parent_phone,message:msgText,student:student.name,parent:student.parent_name,status,date:today,school:schoolName})});
+      smsOK=true;
+    } catch(e){ console.warn('SMS:',e); }
+  }
+  const channels=[emailOK?'email':'',smsOK?'sms':''].filter(Boolean).join('+')||'saved';
+  run('INSERT INTO messages (student_id,student_name,parent_name,parent_phone,parent_email,message_type,message_text,channel,status) VALUES (?,?,?,?,?,?,?,?,?)',
+    [student.id,student.name,student.parent_name,student.parent_phone,student.parent_email,status,msgText,channels,(emailOK||smsOK)?'sent':'pending']);
+  updateNotif(nid,student,status,emailOK,smsOK,student.parent_email,student.parent_phone);
+}
+
+let notifId=0;
+function showNotif(title,sub,type='success',autoClose=true){
+  const id=++notifId;
+  const div=document.createElement('div');
+  div.className=`notif-card${type==='danger'?' danger':type==='warning'?' warning':''}`;
+  div.id=`notif-${id}`;
+  div.innerHTML=`<div class="notif-icon">${type==='danger'?'❌':type==='warning'?'⏰':'✅'}</div>
+    <div class="notif-body"><div class="notif-title">${title}</div><div class="notif-sub" id="notif-sub-${id}">${sub}</div>
+    <div class="notif-time">${new Date().toLocaleTimeString('ar-DZ',{hour:'2-digit',minute:'2-digit'})}</div></div>
+    <span class="notif-close" onclick="dismissNotif(${id})">✕</span>`;
+  document.getElementById('notif-stack').prepend(div);
+  if(autoClose) setTimeout(()=>dismissNotif(id),6000);
+  return id;
+}
+function updateNotif(id,stu,status,emailOK,smsOK,email,phone){
+  const sub=document.getElementById(`notif-sub-${id}`);
+  if(!sub) return;
+  const lines=[];
+  if(email) lines.push(`📧 ${emailOK?'<span class="ch-badge ch-email">إيميل ✓</span>':'<span class="ch-badge ch-failed">إيميل ✗</span>'} ${email}`);
+  if(phone) lines.push(`📱 ${smsOK?'<span class="ch-badge ch-sms">SMS ✓</span>':'<span class="ch-badge ch-failed">SMS ✗</span>'} ${phone}`);
+  sub.innerHTML=`ولي أمر: ${stu.parent_name}<br>${lines.join('<br>')}`;
+  setTimeout(()=>dismissNotif(id),8000);
+}
+function dismissNotif(id){
+  const el=document.getElementById(`notif-${id}`);
+  if(!el) return;
+  el.style.animation='slide-out-notif 0.3s forwards';
+  setTimeout(()=>el.remove(),300);
+}
+
+function loadMessages(){
+  const msgs=query('SELECT * FROM messages ORDER BY id DESC LIMIT 50');
+  document.getElementById('msg-tbody').innerHTML=msgs.map(m=>{
+    const chClass=m.channel==='email+sms'||m.channel==='sms+email'?'ch-both':m.channel==='email'?'ch-email':m.channel==='sms'?'ch-sms':'ch-failed';
+    return `<tr>
+      <td><strong>${m.student_name}</strong></td><td>${m.parent_name||'-'}</td>
+      <td><span class="badge ${m.message_type==='absent'?'badge-absent':m.message_type==='late'?'badge-late':'badge-present'}">${t.msgTypeLabels[m.message_type]||m.message_type}</span></td>
+      <td style="font-size:11px">${m.sent_at?.substring(0,16)||''}</td>
+      <td><span class="ch-badge ${chClass}">${m.channel}</span></td>
+    </tr>`;}).join('')||`<tr><td colspan="5" style="text-align:center;color:var(--text3)">${t.noData}</td></tr>`;
+}
+
+async function sendManualMessage(){
+  const sid=document.getElementById('msg-student').value;
+  const type=document.getElementById('msg-type').value;
+  if(!sid){ showToast(t.toastError,'orange'); return; }
+  const s=query('SELECT * FROM students WHERE id=?',[sid])[0]; if(!s) return;
+  await sendInstantNotification(s,type,0,'');
+  showToast(t.toastSent,'green');
+  document.getElementById('msg-preview').classList.add('hidden');
+  document.getElementById('msg-text').value='';
+  loadMessages();
+}
+
+function previewMessage(){
+  const sid=document.getElementById('msg-student').value;
+  const type=document.getElementById('msg-type').value;
+  if(!sid){ showToast(t.toastError,'orange'); return; }
+  const s=query('SELECT * FROM students WHERE id=?',[sid])[0];if(!s) return;
+  const today=new Date().toLocaleDateString('ar-DZ');
+  const schoolName=getSetting('school_name')||'مدرسة أمان';
+  const tpl={
+    absent:`عزيزي ولي أمر ${s.parent_name}، نعلمكم بغياب ${s.name} اليوم ${today} في مدرسة ${schoolName}.`,
+    late:`عزيزي ولي أمر ${s.parent_name}، تأخر ${s.name} عن الحضور اليوم ${today}.`,
+    present:`عزيزي ولي أمر ${s.parent_name}، يسعدنا إعلامكم بحضور ${s.name} اليوم ${today}.`,
+    custom:document.getElementById('msg-text').value
+  };
+  document.getElementById('msg-text').value=tpl[type]||'';
+  document.getElementById('msg-preview').innerHTML=
+    `<strong>📱 SMS → ${s.parent_phone||'(لا يوجد هاتف)'}</strong><br>${tpl[type]}<br><br>`+
+    `<strong>📧 Email → ${s.parent_email||'(لا يوجد بريد)'}</strong>`;
+  document.getElementById('msg-preview').classList.remove('hidden');
+}
+
+function renderSchedule(){
+  const sch=[
+    {d:0,s1:'08:00-11:15',s2:'13:00-15:00',g1s1:'08:00-10:30',g1s2:'13:00-15:00',g2s1:'10:30-13:00',g2s2:'15:00-17:00'},
+    {d:1,s1:'08:00-11:15',s2:'13:00-15:00',g1s1:'08:00-10:30',g1s2:'13:00-15:00',g2s1:'10:30-13:00',g2s2:'15:00-17:00'},
+    {d:2,s1:'08:00-11:15',s2:'-',g1s1:'08:00-12:30',g1s2:'-',g2s1:'12:30-17:00',g2s2:'-'},
+    {d:3,s1:'08:00-11:15',s2:'13:00-15:00',g1s1:'08:00-10:30',g1s2:'13:00-15:00',g2s1:'10:30-13:00',g2s2:'15:00-17:00'},
+    {d:4,s1:'08:00-11:15',s2:'13:00-14:30',g1s1:'08:00-11:00',g1s2:'-',g2s1:'11:00-14:00',g2s2:'-'},
+  ];
+  const el=document.getElementById('schedule-display');if(!el) return;
+  el.innerHTML=sch.map(d=>`
+    <div class="schedule-item">
+      <div class="schedule-day">${t.days[d.d]}</div>
+      <div style="flex:1">
+        <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:2px">${t.singleSession}:</div>
+        <div class="schedule-times">🌅 ${d.s1} &nbsp;🌆 ${d.s2}</div>
+        <div style="font-size:11px;font-weight:700;color:var(--accent2);margin-top:4px">${t.doubleSession}:</div>
+        <div class="schedule-times">${t.g1}: 🌅${d.g1s1} 🌆${d.g1s2}</div>
+        <div class="schedule-times">${t.g2}: 🌅${d.g2s1} 🌆${d.g2s2}</div>
+      </div>
+    </div>`).join('');
+}
+function renderSubjects(){
+  const el=document.getElementById('subjects-display');if(!el) return;
+  el.innerHTML=`<div style="display:grid;gap:10px">${t.subjects.map(s=>
+    `<div style="padding:11px 14px;background:${s.color};border-radius:9px;border-right:4px solid ${s.border};display:flex;align-items:center;gap:10px">
+      <span style="font-size:19px">${s.icon}</span><span style="font-weight:600;color:var(--text)">${s.name}</span>
+    </div>`).join('')}</div>`;
+}
+
+function loadSettings(){
+  document.getElementById('set-school-name').value=getSetting('school_name')||'';
+  document.getElementById('set-principal').value=getSetting('principal')||'';
+  const savedWilaya=getSetting('wilaya');
+  populateWilayaSelect('set-wilaya');
+  const sw=document.getElementById('set-wilaya');
+  if(sw&&savedWilaya) sw.value=savedWilaya;
+  loadNotifConfig();
+}
+function saveSettings(){
+  const name=document.getElementById('set-school-name').value.trim();
+  const wilaya=document.getElementById('set-wilaya').value;
+  const principal=document.getElementById('set-principal').value;
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['school_name',name]);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['wilaya',wilaya]);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['principal',principal]);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['set_absent_msg',document.getElementById('set-absent-msg')?.value||'']);
+  run('INSERT OR REPLACE INTO settings VALUES (?,?)',['set_late_msg',document.getElementById('set-late-msg')?.value||'']);
+  const hsnEl=document.getElementById('hdr-school-name');if(hsnEl) hsnEl.textContent=name;
+  const sbEl=document.getElementById('sb-school-name');if(sbEl) sbEl.textContent=name;
+  const hvEl=document.getElementById('hdr-wilaya');if(hvEl) hvEl.textContent=wilaya;
+  showToast(t.toastSaved,'green');
+}
+function exportDB(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([db.export()],{type:'application/octet-stream'}));
+  a.download='aman_attendance.sqlite';a.click();
+  showToast(t.toastSent,'green');
+}
+function resetDB(){
+  if(!confirm(t.confirmReset)) return;
+  try{ localStorage.removeItem(DB_KEY); }catch(e){}
+  location.reload();
+}
+function showDBInfo(){
+  const el=document.getElementById('db-info');el.classList.toggle('hidden');
+  if(!el.classList.contains('hidden')){
+    el.innerHTML=`<div class="alert alert-info">
+      👨‍🎓 ${query('SELECT COUNT(*) c FROM students')[0]?.c||0} تلميذ |
+      👨‍🏫 ${query('SELECT COUNT(*) c FROM teachers')[0]?.c||0} أستاذ |
+      ✅ ${query('SELECT COUNT(*) c FROM attendance')[0]?.c||0} حضور |
+      📱 ${query('SELECT COUNT(*) c FROM messages')[0]?.c||0} رسالة
+      <br><small>SQLite (sql.js) — localStorage</small>
+    </div>`;
+  }
+}
+
+function closeModal(id){ document.getElementById(id)?.classList.add('hidden'); }
+let toastTimer=null;
+function showToast(msg,type='green'){
+  const el=document.getElementById('toast');el.textContent=msg;el.className=`show ${type}`;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',3500);
+}
+document.addEventListener('click',e=>{
+  ['modal-student','modal-teacher','modal-justify'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el&&!el.classList.contains('hidden')&&e.target===el) closeModal(id);
+  });
+});
+
+// START
+initDB();
+</script>
+</body>
+</html>
